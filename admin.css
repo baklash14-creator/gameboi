@@ -29,3 +29,15 @@ tr[hidden]{display:none}
 .adm-search{display:flex;gap:8px;margin:0 0 12px}.adm-search input{flex:1;min-width:0;max-width:340px}
 .adm-u{margin:8px 0}
 @media(max-width:600px){.adm-tile b{font-size:19px}.adm-filters input{max-width:none}}
+
+/* v10: form dialog and refund number line */
+.adm-send{display:block;margin:6px 0;padding:8px 10px;border-radius:12px;background:#0a1530;border:1px solid var(--line,#1b2a55)}
+.adm-send b{color:var(--green,#39ff14);font-size:17px;letter-spacing:.5px}
+.adm-send .btn{margin:4px 6px 0 0}
+.adm-modal{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:16px;background:#000a;overflow-y:auto}
+.adm-box{width:100%;max-width:440px;background:var(--card,#0d1b3a);border:1px solid var(--line,#1b2a55);border-radius:18px;padding:18px;box-shadow:0 20px 60px #000a}
+.adm-box h3{margin:0 0 6px}
+.adm-box label{display:block;margin:12px 0 0;font-weight:600;font-size:14px}
+.adm-box input,.adm-box textarea{display:block;width:100%;margin-top:6px;box-sizing:border-box}
+.adm-box small{display:block;color:var(--mut,#9fb0d0);font-weight:400;margin-top:4px}
+.adm-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.adm-actions .btn{margin:0}

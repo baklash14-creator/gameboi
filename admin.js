@@ -17,6 +17,31 @@
   const isOpenRefund = r => r.status === "requested" || r.status === "approved";
   let lastStats = null, payRows = [];
 
+  /* A small form dialog (works on phones, unlike a chain of prompt() boxes). Resolves to {field: value} or null. */
+  function formModal(title, intro, fields, ok) {
+    return new Promise(resolve => {
+      const o = document.createElement("div");
+      o.className = "adm-modal"; o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-label", title);
+      const input = f => f.long
+        ? `<textarea name="${f.name}" rows="3" maxlength="${f.max || 300}"${f.min ? ` minlength="${f.min}"` : ""}${f.required ? " required" : ""} placeholder="${esc(f.ph || "")}"></textarea>`
+        : `<input name="${f.name}" type="${f.type || "text"}"${f.mode ? ` inputmode="${f.mode}"` : ""} maxlength="${f.max || 100}"${f.min ? ` minlength="${f.min}"` : ""}${f.required ? " required" : ""} placeholder="${esc(f.ph || "")}" autocomplete="off">`;
+      o.innerHTML = `<form class="adm-box"><h3>${esc(title)}</h3>${intro ? `<p class="muted sm">${esc(intro)}</p>` : ""}${fields.map(f => `<label>${esc(f.label)}${input(f)}${f.hint ? `<small>${esc(f.hint)}</small>` : ""}</label>`).join("")}<div class="adm-actions"><button class="btn">${esc(ok || "Save")}</button><button type="button" class="btn alt" data-x>Cancel</button></div></form>`;
+      const key = e => { if (e.key === "Escape") close(null); };
+      const close = v => { o.remove(); document.removeEventListener("keydown", key); resolve(v); };
+      o.addEventListener("click", e => { if (e.target === o || e.target.closest("[data-x]")) close(null); });
+      o.querySelector("form").addEventListener("submit", e => { e.preventDefault(); close(Object.fromEntries([...new FormData(e.target)].map(([k, v]) => [k, String(v).trim()]))); });
+      document.addEventListener("keydown", key);
+      document.body.appendChild(o);
+      const first = o.querySelector("input,textarea"); if (first) first.focus();
+    });
+  }
+  const askForm = (...a) => (window.GBadmForm || formModal)(...a); // window.GBadmForm lets tests replace the dialog
+  const PHONE = (req, hint) => ({ name: "phone", label: "Mobile money number", type: "tel", mode: "tel", min: req ? 8 : 0, max: 18, required: !!req, ph: "e.g. 076123456", hint });
+  function copyText(t) {
+    const fallback = () => prompt("Copy this number:", t);
+    try { navigator.clipboard.writeText(t).then(() => say("Number copied: " + t), fallback); } catch (e) { fallback(); }
+  }
+
   const TABS = [["", "Overview"], ["payments", "Payments"], ["refunds", "Refunds"], ["tournaments", "Tournaments"],
     ["users", "Users"], ["reports", "Reports"], ["messages", "Messages"], ["activity", "Activity"]];
 
@@ -119,13 +144,18 @@
   /* ---------- Refunds ---------- */
   async function refunds() {
     const { data, error } = await sb.from("refund_requests")
-      .select("id,amount,currency,reason,source,status,admin_note,refund_reference,created_at,decided_at,u:profiles!refund_requests_user_id_fkey(username),d:profiles!refund_requests_decided_by_fkey(username),payments(provider_order,purpose,tournaments(name))")
+      .select("id,amount,currency,reason,source,status,admin_note,refund_reference,payout_phone,created_at,decided_at,u:profiles!refund_requests_user_id_fkey(username),d:profiles!refund_requests_decided_by_fkey(username),payments(provider_order,purpose,tournaments(name))")
       .order("created_at", { ascending: false }).limit(200);
     if (error) return missing(error) ? SETUP : msg(error.message);
     const all = data || [];
+    const numLine = r => isOpenRefund(r)
+      ? (r.payout_phone
+        ? `<span class="adm-send">Send the money to <b>${esc(r.payout_phone)}</b> <button type="button" class="btn sm alt" data-adm="copy" data-v="${esc(r.payout_phone)}">Copy number</button><button type="button" class="btn sm alt" data-adm="set-phone" data-id="${r.id}">Change</button></span>`
+        : `<span class="adm-send"><span class="tag s-disputed">No number yet</span> Waiting for the player to add their mobile money number. <button type="button" class="btn sm alt" data-adm="set-phone" data-id="${r.id}">Enter it myself</button></span>`)
+      : (r.payout_phone ? `<span class="adm-send muted sm">Number: ${esc(r.payout_phone)}</span>` : "");
     const card = (r, actions) => `<div class="card adm-r"><div class="row"><span><b>${esc(r.u?.username || "?")}</b> · <b>${esc(r.amount)} ${esc(r.currency)}</b> ${pill(r.status)}<br>
       <span class="muted sm">${esc(r.payments?.tournaments?.name || r.payments?.purpose || "Payment")}${r.payments?.provider_order ? " · Order " + esc(r.payments.provider_order) : ""} · ${esc(when(r.created_at))}${r.source === "admin" ? " · started by admin" : ""}</span><br>
-      Reason: ${esc(r.reason)}${r.admin_note ? `<br><span class="muted sm">Admin note: ${esc(r.admin_note)}</span>` : ""}${r.refund_reference ? `<br><span class="muted sm">Refund reference: ${esc(r.refund_reference)}${r.d?.username ? " · by " + esc(r.d.username) : ""}</span>` : ""}</span>
+      ${numLine(r)}Reason: ${esc(r.reason)}${r.admin_note ? `<br><span class="muted sm">Admin note: ${esc(r.admin_note)}</span>` : ""}${r.refund_reference ? `<br><span class="muted sm">Refund reference: ${esc(r.refund_reference)}${r.d?.username ? " · by " + esc(r.d.username) : ""}</span>` : ""}</span>
       <span>${actions || ""}</span></div></div>`;
     const wait = all.filter(r => r.status === "requested"), send = all.filter(r => r.status === "approved"), done = all.filter(r => !isOpenRefund(r)).slice(0, 50);
     return `<h3>Waiting for a decision</h3>${wait.map(r => card(r, `<button class="btn sm" data-adm="approve" data-id="${r.id}">Approve</button><button class="btn sm alt" data-adm="reject" data-id="${r.id}">Decline</button>`)).join("") || `<div class="empty">No requests waiting.</div>`}
@@ -206,13 +236,13 @@
     if (!user) return h;
     const [p, r] = await Promise.all([
       sb.from("payments").select("id,amount,currency,created_at,tournaments(name)").eq("user_id", user.id).eq("status", "successful").order("created_at", { ascending: false }).limit(50),
-      sb.from("refund_requests").select("id,payment_id,amount,currency,status,reason,admin_note,refund_reference,created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(50)]);
+      sb.from("refund_requests").select("id,payment_id,amount,currency,status,reason,admin_note,refund_reference,payout_phone,created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(50)]);
     if (r.error || p.error) return h; // v9 not installed yet: page works as before
     const open = new Set((r.data || []).filter(isOpenRefund).map(x => x.payment_id));
     const can = (p.data || []).filter(x => !open.has(x.id));
     return h + (can.length ? `<h3>Need your money back?</h3><p class="muted sm">Entry fees are not refundable unless the tournament is cancelled or the host's rules say otherwise. You can still ask, and an admin will review it.</p>
       ${can.map(x => `<div class="card row"><span>${esc(x.tournaments?.name || "Entry fee")} · <b>${esc(x.amount)} ${esc(x.currency)}</b><br><span class="muted sm">${esc(when(x.created_at))}</span></span><button class="btn sm alt" data-adm="req-refund" data-id="${x.id}">Ask for a refund</button></div>`).join("")}` : "") +
-      ((r.data || []).length ? `<h3>Your refund requests</h3>${r.data.map(x => `<div class="card row"><span><b>${esc(x.amount)} ${esc(x.currency)}</b> ${pill(x.status)}<br><span class="muted sm">${esc(when(x.created_at))} · ${esc(x.reason)}${x.admin_note ? " · Admin: " + esc(x.admin_note) : ""}${x.refund_reference ? " · Reference " + esc(x.refund_reference) : ""}</span></span></div>`).join("")}` : "");
+      ((r.data || []).length ? `<h3>Your refund requests</h3>${r.data.map(x => `<div class="card row"><span><b>${esc(x.amount)} ${esc(x.currency)}</b> ${pill(x.status)}<br><span class="muted sm">${esc(when(x.created_at))} · ${esc(x.reason)}${x.admin_note ? " · Admin: " + esc(x.admin_note) : ""}${x.refund_reference ? " · Reference " + esc(x.refund_reference) : ""}${isOpenRefund(x) && x.payout_phone ? " · Refund to " + esc(x.payout_phone) : ""}</span></span>${isOpenRefund(x) ? `<button class="btn sm${x.payout_phone ? " alt" : ""}" data-adm="set-phone" data-id="${x.id}">${x.payout_phone ? "Change number" : "Add your number"}</button>` : ""}</div>`).join("")}` : "");
   };
 
   /* ---------- Clicks, typing and forms (one listener each, so pages can re-render freely) ---------- */
@@ -222,33 +252,43 @@
     const a = b.dataset.adm, id = b.dataset.id;
     if (a === "pf") { app.querySelectorAll("[data-adm='pf']").forEach(x => x.classList.toggle("on", x === b)); applyPayFilter(); return; }
     if (a === "csv") { exportCsv(); return; }
+    if (a === "copy") { copyText(b.dataset.v); return; }
     if (b.disabled) return;
     let call = null, done = "Done.";
-    const ask = (q, min) => { const t = prompt(q); if (t === null) return null; const s = t.trim(); if (s.length < (min || 0)) { alert("Please write at least " + min + " characters."); return null; } return s; };
     if (a === "req-refund") {
-      const why = ask("Why do you want a refund? (a few words)", 3); if (why === null) return;
-      call = () => sb.rpc("request_refund", { p_payment: id, p_reason: why }); done = "Refund request sent.";
+      const v = await askForm("Ask for a refund", "An admin reviews every request. Tell us why, and which mobile money number should get the money.",
+        [{ name: "reason", label: "Why do you want a refund?", long: true, required: true, min: 3 }, PHONE(true, "The Orange Money or Afrimoney number we should send the refund to.")], "Send request");
+      if (!v) return;
+      call = () => sb.rpc("request_refund", { p_payment: id, p_reason: v.reason, p_phone: v.phone }); done = "Refund request sent.";
+    } else if (a === "set-phone") {
+      const v = await askForm("Mobile money number", "This is where the refund will be sent.", [PHONE(true, "Digits only, for example 076123456.")], "Save number");
+      if (!v) return;
+      call = () => sb.rpc("set_refund_phone", { p_id: id, p_phone: v.phone }); done = "Number saved.";
     } else if (a === "open-refund") {
-      const why = ask("Reason for this refund (kept in the record):", 3); if (why === null) return;
-      if (!confirm("Start a refund for this payment? The player will be told it was approved.")) return;
-      call = () => sb.rpc("admin_open_refund", { p_payment: id, p_reason: why }); done = "Refund started. Send the money, then record it on the Refunds tab.";
+      const v = await askForm("Start a refund", "The player is told a refund was approved. If you do not know their number, leave it empty and they will be asked to add it.",
+        [{ name: "reason", label: "Reason (kept in the record)", long: true, required: true, min: 3 }, PHONE(false, "Optional.")], "Start refund");
+      if (!v) return;
+      call = () => sb.rpc("admin_open_refund", { p_payment: id, p_reason: v.reason, p_phone: v.phone || null }); done = "Refund started. Find it on the Refunds tab.";
     } else if (a === "approve") {
-      const note = ask("Optional note for your records (leave empty for none):", 0); if (note === null) return;
-      call = () => sb.rpc("admin_decide_refund", { p_id: id, p_approve: true, p_note: note }); done = "Approved. Now send the money and record it.";
+      const v = await askForm("Approve this refund", "After this, send the money and record it with “Mark as refunded”.", [{ name: "note", label: "Note for your records (optional)", long: true }], "Approve");
+      if (!v) return;
+      call = () => sb.rpc("admin_decide_refund", { p_id: id, p_approve: true, p_note: v.note }); done = "Approved. Now send the money and record it.";
     } else if (a === "reject") {
-      const note = ask("Why is it declined? The player will see this:", 3); if (note === null) return;
-      call = () => sb.rpc("admin_decide_refund", { p_id: id, p_approve: false, p_note: note }); done = "Request declined.";
+      const v = await askForm("Decline this refund", "", [{ name: "note", label: "Why is it declined? The player will see this.", long: true, required: true, min: 3 }], "Decline");
+      if (!v) return;
+      call = () => sb.rpc("admin_decide_refund", { p_id: id, p_approve: false, p_note: v.note }); done = "Request declined.";
     } else if (a === "paid") {
-      const ref = ask("Transaction reference of the refund (from Monime or your mobile money receipt):", 3); if (ref === null) return;
-      if (!confirm("Confirm the money was really sent? The payment will be marked as refunded.")) return;
-      call = () => sb.rpc("admin_mark_refunded", { p_id: id, p_reference: ref }); done = "Marked as refunded.";
+      const v = await askForm("Record the refund", "Only do this after the money has really been sent.", [{ name: "ref", label: "Transaction reference", required: true, min: 3, hint: "From Monime or your mobile money receipt." }], "Mark as refunded");
+      if (!v) return;
+      call = () => sb.rpc("admin_mark_refunded", { p_id: id, p_reference: v.ref }); done = "Marked as refunded.";
     } else if (a === "cancel-t") {
-      const why = ask("Why is “" + (b.dataset.name || "this tournament") + "” cancelled? Players will see this reason in the refund note:", 3); if (why === null) return;
-      if (!confirm("Cancel this tournament? All players are told, and everyone who paid gets a refund. This cannot be undone.")) return;
-      call = () => sb.rpc("admin_cancel_tournament", { p_t: id, p_reason: why }); done = n => "Tournament cancelled. " + n + " refund(s) started.";
+      const v = await askForm("Cancel “" + (b.dataset.name || "this tournament") + "”", "All players are told, and everyone who paid gets a refund. This cannot be undone.", [{ name: "why", label: "Reason (players see it)", long: true, required: true, min: 3 }], "Cancel tournament");
+      if (!v) return;
+      call = () => sb.rpc("admin_cancel_tournament", { p_t: id, p_reason: v.why }); done = n => "Tournament cancelled. " + n + " refund(s) started.";
     } else if (a === "msg-user") {
-      const text = ask("Message to " + (b.dataset.name || "this player") + " (shows in their notifications):", 3); if (text === null) return;
-      call = () => sb.rpc("admin_notify_user", { p_u: id, p_body: text }); done = "Message sent.";
+      const v = await askForm("Message " + (b.dataset.name || "this player"), "It shows in their notifications.", [{ name: "text", label: "Message", long: true, required: true, min: 3 }], "Send");
+      if (!v) return;
+      call = () => sb.rpc("admin_notify_user", { p_u: id, p_body: v.text }); done = "Message sent.";
     }
     if (!call) return;
     b.disabled = true;

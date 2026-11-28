@@ -73,3 +73,7 @@ Run `supabase_schema_v9_admin.sql` once in Supabase > SQL Editor (safe to re-run
 - **Users**: search, suspend or restore, and send one player a message. **Messages**: one notice to all players. **Reports**: listing reports and disputed matches. **Activity**: log of admin actions.
 - **No money moves automatically.** Refunds are sent by you from the Monime dashboard (find the payment by its order number) or by mobile money, then recorded here. Admin rights are still given only in the SQL editor.
 - New files: `admin.js`, `admin.css`, `supabase_schema_v9_admin.sql`. The offline cache version in `sw.js` is now v22.
+
+## Upgrade v10: refund number
+Run `supabase_schema_v10_refund_phone.sql` once in Supabase (after v9, safe to re-run). Players now enter the mobile money number when they ask for a refund (or add it on **My payments** when you cancel a tournament). The Refunds tab shows **Send the money to <number>** with a Copy number button. Refund and admin actions now use a proper form instead of pop-up boxes.
+
