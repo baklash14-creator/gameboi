@@ -77,3 +77,17 @@ Run `supabase_schema_v9_admin.sql` once in Supabase > SQL Editor (safe to re-run
 ## Upgrade v10: refund number
 Run `supabase_schema_v10_refund_phone.sql` once in Supabase (after v9, safe to re-run). Players now enter the mobile money number when they ask for a refund (or add it on **My payments** when you cancel a tournament). The Refunds tab shows **Send the money to <number>** with a Copy number button. Refund and admin actions now use a proper form instead of pop-up boxes.
 
+
+## Upgrade v11: wallet, prizes, cash-outs, staff, sales (and optional automatic payouts)
+Run `supabase_schema_v11_wallet_payouts.sql` once in Supabase (after v9 and v10).
+
+- **Player wallet** (`#/wallet`, button on My account): add money with Orange Money or Afrimoney, pay entry fees in one tap, take money out to a mobile money number. The balance is the sum of an append-only ledger; it can never go negative and nothing can be credited twice. Top-ups need the `create-topup` function: `supabase functions deploy create-topup` (same secrets as `create-ussd`).
+- **Refunds**: admins can now refund straight to the player's wallet (instant), and wallet-paid entries always refund to the wallet. Top-ups are not refundable; players cash them out instead.
+- **Prizes tab**: add a prize for a tournament player, then pay it to their wallet, send it by Monime, or record that you paid it.
+- **Cash-outs tab**: wallet withdrawals wait here. Pay the player, record the reference. Declining returns the money to the wallet.
+- **Sales tab**: any date range (7/30/90 days, this month), per day, per tournament, top players, CSV. Wallet top-ups are shown separately and are not counted as income.
+- **Staff role**: in Admin > Users press "Make staff". Staff can review payments, decide refunds and message players. They cannot move money, see sales, or change wallets. Admin rights are still given only in the SQL editor.
+
+### Automatic payouts through Monime (OFF by default)
+`supabase functions deploy send-payout`, then set the secret `MONIME_PAYOUTS=on`. Optional secrets: `MONIME_MOMO_TYPE` (default `momo`) and `MONIME_PHONE_FORMAT` (`intl` = 23276123456, default, or `local` = 076123456).
+The Monime mobile-money destination format could not be confirmed from their public docs, so **test with the smallest amount first** and adjust those two secrets if Monime refuses. Money is only marked as sent when Monime reports the payout completed, and a retry reuses the same idempotency key so nothing is paid twice. With the switch off, the "Send via Monime" button just says so; send by hand and use "Mark as refunded / paid".

@@ -1,7 +1,7 @@
 
 const C=window.GB_CONFIG||{};const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const app=$("#app");const sb=GB.sb;let user=null,isAdmin=false,recovering=false,authMode="login",authEmail="",cool=0;
+const app=$("#app");const sb=GB.sb;let user=null,isAdmin=false,isStaff=false,recovering=false,authMode="login",authEmail="",cool=0;
 const msg=(t)=>`<div class="msg" role="status">${esc(t)}</div>`;
 const money=(n,c)=>Number(n)?`${Number(n).toLocaleString()} ${esc(c)}`:"Free";
 const prize=(n,c)=>Number(n)?money(n,c):"None";
@@ -11,7 +11,7 @@ const tabIco=h=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 const TABGRP={"#/t":"#/tournaments","#/m":"#/tournaments","#/l":"#/market","#/sell":"#/market","#/pay":"#/me","#/payments":"#/me","#/notifications":"#/me","#/saved":"#/me"};
 function curTab(){const s=(location.hash||"#/").replace(/^#\/?/,"").split("?")[0].split("/")[0];const k=s?"#/"+s:"#/";return TABGRP[k]||k}
 function nav(){const r=curTab();const L=[["#/","Home"],["#/games","Games"],["#/tournaments","Tournaments"],["#/host","Host"],["#/market","Buy & Sell"],["#/leaderboard","Rankings"],["#/clans","Clans"],["#/how","How it works"]];
- if(isAdmin)L.push(["#/admin","Admin"]);L.push(user?["#/me","My account"]:["#/login","Log in"],user?["#/logout","Log out"]:["#/signup","Join free"]);
+ if(isAdmin||isStaff)L.push(["#/admin",isAdmin?"Admin":"Staff"]);L.push(user?["#/me","My account"]:["#/login","Log in"],user?["#/logout","Log out"]:["#/signup","Join free"]);
  $("#nav").innerHTML=L.map(([h,t])=>`<a href="${h}" class="${r===h?"on":""}${h==="#/signup"?" join":""}"${r===h?' aria-current="page"':""}>${tabIco(h)}<span>${esc(t)}</span></a>`).join("")}
 const needCfg=()=>`<div class="card"><h2>Setup needed</h2><p class="muted">Add your Supabase URL and anon key in <code>config.js</code>, then run <code>supabase_schema.sql</code>. See README.</p></div>`;
 async function count(t,f){let q=sb.from(t).select("*",{count:"exact",head:true});if(f)q=f(q);const{count:n}=await q;return n??0}
@@ -95,7 +95,7 @@ function bind(k,id){if(k==="/t")startCd();if(k==="/")countUp();if(k==="/tourname
  on("#rep","click",async()=>{if(!user){location.hash="#/login";return}const r=prompt("Why are you reporting this listing?");if(!r)return;const{error}=await sb.from("reports").insert({reporter_id:user.id,listing_id:id,reason:r});out(error?error.message:"Report sent. Thank you.")});
 }
 
-async function who(u){user=u;isAdmin=false;if(u){const{data}=await sb.from("user_roles").select("role").eq("user_id",u.id);isAdmin=!!(data&&data.length)}nav()}
+async function who(u){user=u;isAdmin=false;isStaff=false;if(u){const{data}=await sb.from("user_roles").select("role").eq("user_id",u.id);isAdmin=!!(data&&data.some(r=>r.role==="admin"));isStaff=!!(data&&data.some(r=>r.role==="staff"))}nav()}
 const LEGAL={terms:["Terms of Service","You must give accurate information and follow the Community Guidelines. Tournament hosts, not GAME BOI, run their events and set entry fees and prizes. We may suspend accounts or remove content that breaks these rules."],
 privacy:["Privacy Policy","We store your email, username, profile data, tournament and marketplace activity to run the service. Passwords are handled by Supabase Auth and never stored in plaintext. We do not sell personal data. Contact us to request deletion."],
 disclaimer:["Marketplace Disclaimer","Trading game accounts may violate the game's terms and can lead to bans. GAME BOI does not guarantee ownership, transferability or recovery of any account, and provides no escrow or buyer protection. Never share passwords, recovery or verification codes. Verify before you pay."],

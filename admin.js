@@ -1,7 +1,7 @@
 /* GAME BOI v9: admin dashboard. Loads after v8.js. Needs supabase_schema_v9_admin.sql (run once in Supabase).
-   Tabs: Overview, Payments, Refunds, Tournaments, Users, Reports, Messages, Activity.
-   No money moves from here. A refund is approved, then the admin sends the money back (Monime dashboard or
-   mobile money) and records the reference. Every admin action is also checked on the server (is_admin()). */
+   Tabs: Overview, Payments, Refunds, Cash-outs, Prizes, Sales, Tournaments, Users, Reports, Messages, Activity.
+   v11 (needs supabase_schema_v11_wallet_payouts.sql): wallets, automatic payouts via Monime (send-payout), staff role, sales report.
+   Money moves only when an admin presses a send button. Without automatic payouts the admin sends it by hand and records the reference. Every admin action is also checked on the server (is_admin()). */
 (function () {
   "use strict";
   if (typeof views === "undefined" || typeof sb === "undefined" || !sb) return;
@@ -22,9 +22,11 @@
     return new Promise(resolve => {
       const o = document.createElement("div");
       o.className = "adm-modal"; o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-label", title);
-      const input = f => f.long
-        ? `<textarea name="${f.name}" rows="3" maxlength="${f.max || 300}"${f.min ? ` minlength="${f.min}"` : ""}${f.required ? " required" : ""} placeholder="${esc(f.ph || "")}"></textarea>`
-        : `<input name="${f.name}" type="${f.type || "text"}"${f.mode ? ` inputmode="${f.mode}"` : ""} maxlength="${f.max || 100}"${f.min ? ` minlength="${f.min}"` : ""}${f.required ? " required" : ""} placeholder="${esc(f.ph || "")}" autocomplete="off">`;
+      const input = f => f.type === "select"
+        ? `<select name="${f.name}">${(f.options || []).map(([v, t]) => `<option value="${esc(v)}"${v === f.value ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>`
+        : f.long
+        ? `<textarea name="${f.name}" rows="3" maxlength="${f.max || 300}"${f.min ? ` minlength="${f.min}"` : ""}${f.required ? " required" : ""} placeholder="${esc(f.ph || "")}">${esc(f.value || "")}</textarea>`
+        : `<input name="${f.name}" type="${f.type || "text"}"${f.mode ? ` inputmode="${f.mode}"` : ""} maxlength="${f.max || 100}"${f.min ? ` minlength="${f.min}"` : ""}${f.required ? " required" : ""} placeholder="${esc(f.ph || "")}"${f.value ? ` value="${esc(f.value)}"` : ""}${f.step ? ` step="${f.step}"` : ""} autocomplete="off">`;
       o.innerHTML = `<form class="adm-box"><h3>${esc(title)}</h3>${intro ? `<p class="muted sm">${esc(intro)}</p>` : ""}${fields.map(f => `<label>${esc(f.label)}${input(f)}${f.hint ? `<small>${esc(f.hint)}</small>` : ""}</label>`).join("")}<div class="adm-actions"><button class="btn">${esc(ok || "Save")}</button><button type="button" class="btn alt" data-x>Cancel</button></div></form>`;
       const key = e => { if (e.key === "Escape") close(null); };
       const close = v => { o.remove(); document.removeEventListener("keydown", key); resolve(v); };
@@ -32,7 +34,7 @@
       o.querySelector("form").addEventListener("submit", e => { e.preventDefault(); close(Object.fromEntries([...new FormData(e.target)].map(([k, v]) => [k, String(v).trim()]))); });
       document.addEventListener("keydown", key);
       document.body.appendChild(o);
-      const first = o.querySelector("input,textarea"); if (first) first.focus();
+      const first = o.querySelector("input,textarea,select"); if (first) first.focus();
     });
   }
   const askForm = (...a) => (window.GBadmForm || formModal)(...a); // window.GBadmForm lets tests replace the dialog
@@ -42,13 +44,15 @@
     try { navigator.clipboard.writeText(t).then(() => say("Number copied: " + t), fallback); } catch (e) { fallback(); }
   }
 
-  const TABS = [["", "Overview"], ["payments", "Payments"], ["refunds", "Refunds"], ["tournaments", "Tournaments"],
+  const TABS = [["", "Overview"], ["payments", "Payments"], ["refunds", "Refunds"], ["cashouts", "Cash-outs"], ["prizes", "Prizes"], ["sales", "Sales"], ["tournaments", "Tournaments"],
     ["users", "Users"], ["reports", "Reports"], ["messages", "Messages"], ["activity", "Activity"]];
 
+  const STAFF_TABS = ["payments", "refunds", "users"]; // staff decide refunds and message players; only admins move money
+  const tabsFor = () => isAdmin ? TABS : TABS.filter(t => STAFF_TABS.includes(t[0]));
   function head(cur, st) {
     const n = k => Number(st && st[k]) || 0;
-    const badge = { refunds: n("refunds_requested") + n("refunds_approved"), reports: n("reports_open") + n("disputes_open"), payments: n("needs_refund") };
-    return `<h1>Admin</h1><nav class="adm-tabs" aria-label="Admin sections">${TABS.map(([k, t]) =>
+    const badge = { refunds: n("refunds_requested") + n("refunds_approved"), reports: n("reports_open") + n("disputes_open"), payments: n("needs_refund"), cashouts: n("withdrawals_pending"), prizes: n("prizes_pending") };
+    return `<h1>${isAdmin ? "Admin" : "Staff"}</h1><nav class="adm-tabs" aria-label="Admin sections">${tabsFor().map(([k, t]) =>
       `<a href="#/admin${k ? "/" + k : ""}" class="${k === cur ? "on" : ""}"${k === cur ? ' aria-current="page"' : ""}>${esc(t)}${badge[k] ? `<b>${badge[k]}</b>` : ""}</a>`).join("")}</nav>`;
   }
 
@@ -75,6 +79,8 @@
       [n("refunds_requested"), "refund request(s) waiting for a decision", "#/admin/refunds"],
       [n("refunds_approved"), "approved refund(s) where the money still has to be sent", "#/admin/refunds"],
       [n("needs_refund"), "paid entr(ies) for full tournaments with no refund started", "#/admin/payments"],
+      [n("withdrawals_pending"), "cash-out request(s) waiting to be paid", "#/admin/cashouts"],
+      [n("prizes_pending"), "prize(s) waiting to be paid", "#/admin/prizes"],
       [n("disputes_open"), "disputed match(es)", "#/admin/reports"],
       [n("reports_open"), "open listing report(s)", "#/admin/reports"],
       [n("payments_pending"), "payment(s) still pending (last 3 days)", "#/admin/payments"]
@@ -83,6 +89,7 @@
       ${tile(sle(st.revenue_total), "Paid entry fees, all time", "#/admin/payments")}
       ${tile(sle(st.revenue_30d), "Paid, last 30 days", "#/admin/payments")}
       ${tile(sle(st.refunded_total), "Refunded so far", "#/admin/refunds")}
+      ${tile(sle(st.wallets_total), "Held in player wallets", "#/admin/users")}
       ${tile(n("users"), "Players (" + n("users_7d") + " new this week)", "#/admin/users")}
       ${tile(n("tournaments_open") + n("tournaments_live"), "Open or live tournaments", "#/admin/tournaments")}
       ${tile(n("listings_active"), "Active listings", "#/admin/reports")}
@@ -92,9 +99,10 @@
   }
 
   /* ---------- Payments ---------- */
+  const PURPOSE = { wallet_topup: "Wallet top-up", tournament_entry: "Tournament entry" };
   async function payments() {
     const { data, error } = await sb.from("payments")
-      .select("id,amount,currency,status,purpose,note,created_at,provider_order,profiles(username),tournaments(name),refund_requests(id,status)")
+      .select("id,amount,currency,status,purpose,provider,note,created_at,provider_order,profiles(username),tournaments(name),refund_requests(id,status)")
       .order("created_at", { ascending: false }).limit(300);
     if (error) return missing(error) ? SETUP : msg(error.message);
     payRows = data || [];
@@ -103,14 +111,14 @@
     const cnt = s => payRows.filter(p => p.status === s).length;
     const chips = [["all", "All"], ["successful", "Paid"], ["pending", "Pending"], ["failed", "Failed"], ["refunded", "Refunded"], ["need", "Needs refund"]];
     const rows = payRows.map(p => {
-      const who = p.profiles?.username || "?", what = p.tournaments?.name || p.purpose;
-      const act = p.status === "successful"
+      const who = p.profiles?.username || "?", what = p.tournaments?.name || PURPOSE[p.purpose] || p.purpose;
+      const act = p.status === "successful" && isAdmin && p.purpose !== "wallet_topup"
         ? ((p.refund_requests || []).some(isOpenRefund)
           ? `<a class="tag" href="#/admin/refunds">Refund in progress</a>`
           : `<button class="btn sm alt" data-adm="open-refund" data-id="${p.id}">Refund</button>`)
         : "";
       return `<tr data-st="${esc(p.status)}" data-need="${needs(p) ? 1 : 0}" data-q="${esc([who, what, p.provider_order, p.note].join(" ").toLowerCase())}">
-        <td>${esc(when(p.created_at))}</td><td>${esc(who)}</td><td>${esc(what)}${p.provider_order ? `<br><span class="muted sm">Order ${esc(p.provider_order)}</span>` : ""}${p.note ? `<br><span class="muted sm">${esc(p.note)}</span>` : ""}</td>
+        <td>${esc(when(p.created_at))}</td><td>${esc(who)}</td><td>${esc(what)}${p.provider === "wallet" ? ' <span class="tag">wallet</span>' : ""}${p.provider_order ? `<br><span class="muted sm">Order ${esc(p.provider_order)}</span>` : ""}${p.note ? `<br><span class="muted sm">${esc(p.note)}</span>` : ""}</td>
         <td>${esc(Number(p.amount).toLocaleString() + " " + p.currency)}</td><td>${pill(p.status)}${needs(p) ? ' <span class="tag s-disputed">needs refund</span>' : ""}</td><td>${act}</td></tr>`;
     }).join("");
     return `<div class="adm-sum"><span><b>${cnt("successful")}</b> paid · ${esc(sle(sum("successful")))}</span><span><b>${cnt("refunded")}</b> refunded · ${esc(sle(sum("refunded")))}</span><span><b>${cnt("pending")}</b> pending</span><span><b>${cnt("failed")}</b> failed</span></div>
@@ -133,7 +141,7 @@
   function exportCsv() {
     if (!payRows.length) return say("No payments to export.");
     const lines = [["Date", "Player", "For", "Amount", "Currency", "Status", "Order", "Note", "Refund"].map(csvCell).join(",")];
-    payRows.forEach(p => lines.push([new Date(p.created_at).toISOString(), p.profiles?.username, p.tournaments?.name || p.purpose, p.amount, p.currency, p.status, p.provider_order,
+    payRows.forEach(p => lines.push([new Date(p.created_at).toISOString(), p.profiles?.username, p.tournaments?.name || PURPOSE[p.purpose] || p.purpose, p.amount, p.currency, p.status, p.provider_order,
       p.note, (p.refund_requests || []).map(r => r.status).join("/")].map(csvCell).join(",")));
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }));
@@ -141,10 +149,30 @@
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
 
+  /* ---------- Money sending helpers (shared by refunds, cash-outs and prizes) ---------- */
+  const payLine = r => r.payout_state === "failed" ? `<span class="tag s-disputed">Automatic send failed</span> <span class="muted sm">${esc(r.payout_failure || "")}</span><br>`
+    : r.payout_state === "processing" ? `<span class="tag">Monime is processing this payout</span><br>`
+    : r.payout_state === "sending" ? `<span class="tag s-disputed">Send started, answer unclear</span> <span class="muted sm">${esc(r.payout_failure || "Check the Monime dashboard before trying again.")}</span><br>`
+    : r.payout_state === "completed" ? `<span class="muted sm">Sent automatically through Monime</span><br>` : "";
+  const payBtns = (kind, r, extra) => {
+    const st = r.payout_state;
+    if (st === "processing") return `<button class="btn sm" data-adm="sync" data-kind="${kind}" data-id="${r.id}">Check status</button>`;
+    if (st === "sending") return `<button class="btn sm alt" data-adm="reset" data-kind="${kind}" data-id="${r.id}">I checked Monime: reset</button>`;
+    return (extra || "") + `<button class="btn sm" data-adm="send" data-kind="${kind}" data-id="${r.id}" data-phone="${esc(r.payout_phone || r.phone || "")}" data-prov="${esc(r.payout_provider || r.provider || "")}" data-amt="${esc(r.amount)}">Send via Monime</button>`;
+  };
+  const PAYMSG = { completed: "Sent. Monime confirmed the payout.", processing: "Sent to Monime. It is still processing: press “Check status” in a minute.", failed: "Monime could not complete the payout." };
+  async function callPayout(body) {
+    const r = await sb.functions.invoke("send-payout", { body });
+    if (r.error) return { error: { message: await fnErr(r.error, "Could not reach the payout service.") } };
+    if (r.data && r.data.state === "failed") return { error: { message: PAYMSG.failed + " Nothing was taken from the player. See the note on the card." } };
+    return { data: r.data };
+  }
+  const PROV = [["m17", "Orange Money"], ["m18", "Afrimoney"]];
+
   /* ---------- Refunds ---------- */
   async function refunds() {
     const { data, error } = await sb.from("refund_requests")
-      .select("id,amount,currency,reason,source,status,admin_note,refund_reference,payout_phone,created_at,decided_at,u:profiles!refund_requests_user_id_fkey(username),d:profiles!refund_requests_decided_by_fkey(username),payments(provider_order,purpose,tournaments(name))")
+      .select("id,amount,currency,reason,source,status,admin_note,refund_reference,payout_phone,payout_state,payout_failure,payout_provider,created_at,decided_at,u:profiles!refund_requests_user_id_fkey(username),d:profiles!refund_requests_decided_by_fkey(username),payments(provider,provider_order,purpose,tournaments(name))")
       .order("created_at", { ascending: false }).limit(200);
     if (error) return missing(error) ? SETUP : msg(error.message);
     const all = data || [];
@@ -153,15 +181,85 @@
         ? `<span class="adm-send">Send the money to <b>${esc(r.payout_phone)}</b> <button type="button" class="btn sm alt" data-adm="copy" data-v="${esc(r.payout_phone)}">Copy number</button><button type="button" class="btn sm alt" data-adm="set-phone" data-id="${r.id}">Change</button></span>`
         : `<span class="adm-send"><span class="tag s-disputed">No number yet</span> Waiting for the player to add their mobile money number. <button type="button" class="btn sm alt" data-adm="set-phone" data-id="${r.id}">Enter it myself</button></span>`)
       : (r.payout_phone ? `<span class="adm-send muted sm">Number: ${esc(r.payout_phone)}</span>` : "");
+    const refundBtns = r => {
+      if (!isAdmin) return `<span class="muted sm">An admin sends the money.</span>`;
+      if (r.payments?.provider === "wallet") return `<button class="btn sm" data-adm="to-wallet" data-id="${r.id}">Refund to wallet</button>`;
+      const busy = r.payout_state === "processing" || r.payout_state === "sending";
+      return payBtns("refund", r, busy ? "" : `<button class="btn sm alt" data-adm="to-wallet" data-id="${r.id}">Refund to wallet</button><button class="btn sm alt" data-adm="paid" data-id="${r.id}">Mark as refunded</button>`);
+    };
     const card = (r, actions) => `<div class="card adm-r"><div class="row"><span><b>${esc(r.u?.username || "?")}</b> · <b>${esc(r.amount)} ${esc(r.currency)}</b> ${pill(r.status)}<br>
       <span class="muted sm">${esc(r.payments?.tournaments?.name || r.payments?.purpose || "Payment")}${r.payments?.provider_order ? " · Order " + esc(r.payments.provider_order) : ""} · ${esc(when(r.created_at))}${r.source === "admin" ? " · started by admin" : ""}</span><br>
-      ${numLine(r)}Reason: ${esc(r.reason)}${r.admin_note ? `<br><span class="muted sm">Admin note: ${esc(r.admin_note)}</span>` : ""}${r.refund_reference ? `<br><span class="muted sm">Refund reference: ${esc(r.refund_reference)}${r.d?.username ? " · by " + esc(r.d.username) : ""}</span>` : ""}</span>
+      ${numLine(r)}${payLine(r)}<br>Reason: ${esc(r.reason)}${r.admin_note ? `<br><span class="muted sm">Admin note: ${esc(r.admin_note)}</span>` : ""}${r.refund_reference ? `<br><span class="muted sm">Refund reference: ${esc(r.refund_reference)}${r.d?.username ? " · by " + esc(r.d.username) : ""}</span>` : ""}</span>
       <span>${actions || ""}</span></div></div>`;
     const wait = all.filter(r => r.status === "requested"), send = all.filter(r => r.status === "approved"), done = all.filter(r => !isOpenRefund(r)).slice(0, 50);
     return `<h3>Waiting for a decision</h3>${wait.map(r => card(r, `<button class="btn sm" data-adm="approve" data-id="${r.id}">Approve</button><button class="btn sm alt" data-adm="reject" data-id="${r.id}">Decline</button>`)).join("") || `<div class="empty">No requests waiting.</div>`}
-    <h3>Approved: send the money, then record it</h3><p class="muted sm">Send the money back from your Monime dashboard (find the payment by its order number) or by mobile money. Then press “Mark as refunded” and enter the transaction reference.</p>
-    ${send.map(r => card(r, `<button class="btn sm" data-adm="paid" data-id="${r.id}">Mark as refunded</button>`)).join("") || `<div class="empty">Nothing to send.</div>`}
+    <h3>Approved: send the money</h3><p class="muted sm">“Send via Monime” sends it for you when automatic sending is switched on. Otherwise send it yourself (Monime dashboard or mobile money) and press “Mark as refunded” with the reference. “Refund to wallet” puts the money in the player's Game Boi wallet instantly.</p>
+    ${send.map(r => card(r, refundBtns(r))).join("") || `<div class="empty">Nothing to send.</div>`}
     <h3>History</h3>${done.map(r => card(r)).join("") || `<div class="empty">No finished refunds yet.</div>`}`;
+  }
+
+  /* ---------- Cash-outs (players taking money out of their wallet) ---------- */
+  async function cashouts() {
+    const { data, error } = await sb.from("withdrawals").select("*,u:profiles!withdrawals_user_id_fkey(username)").order("created_at", { ascending: false }).limit(150);
+    if (error) return missing(error) ? SETUP.replace("v9_admin", "v11_wallet_payouts") : msg(error.message);
+    const rows = data || [], wait = rows.filter(r => r.status === "requested"), done = rows.filter(r => r.status !== "requested").slice(0, 50);
+    const card = (r, act) => `<div class="card adm-r"><div class="row"><span><b>${esc(r.u?.username || "?")}</b> · <b>${esc(sle(r.amount))}</b> ${pill(r.status)}<br>
+      <span class="adm-send">${r.status === "requested" ? "Send to" : "Number"} <b>${esc(r.phone)}</b> (${esc(r.provider === "m18" ? "Afrimoney" : "Orange Money")}) <button type="button" class="btn sm alt" data-adm="copy" data-v="${esc(r.phone)}">Copy number</button></span>
+      ${payLine(r)}<span class="muted sm">${esc(when(r.created_at))}${r.reference ? " · Reference " + esc(r.reference) : ""}${r.note ? " · " + esc(r.note) : ""}</span></span><span>${act || ""}</span></div></div>`;
+    return `<p class="muted">The player's wallet was already reduced when they asked. Pay them, then record it. If you decline, the money goes back to their wallet.</p>
+    <h3>Waiting to be paid</h3>${wait.map(r => card(r, payBtns("withdrawal", r, `<button class="btn sm alt" data-adm="wd-paid" data-id="${r.id}">Mark as paid</button>`) + (r.payout_state === "processing" || r.payout_state === "sending" ? "" : `<button class="btn sm alt" data-adm="wd-reject" data-id="${r.id}">Decline</button>`))).join("") || `<div class="empty">No cash-outs waiting.</div>`}
+    <h3>History</h3>${done.map(r => card(r)).join("") || `<div class="empty">Nothing yet.</div>`}`;
+  }
+
+  /* ---------- Prizes ---------- */
+  async function prizes() {
+    const { data, error } = await sb.from("payouts").select("*,u:profiles!payouts_user_id_fkey(username),tournaments(name)").order("created_at", { ascending: false }).limit(150);
+    if (error) return missing(error) ? SETUP.replace("v9_admin", "v11_wallet_payouts") : msg(error.message);
+    const rows = data || [], wait = rows.filter(r => r.status === "pending"), done = rows.filter(r => r.status === "paid").slice(0, 50);
+    const card = (r, act) => `<div class="card adm-r"><div class="row"><span><b>${esc(r.u?.username || "?")}</b> · place ${esc(r.place)} · <b>${esc(sle(r.amount))}</b> ${pill(r.status)}<br>
+      <span class="muted sm">${esc(r.tournaments?.name || "Tournament")}${r.paid_at ? " · paid " + esc(when(r.paid_at)) : ""}${r.note ? " · " + esc(r.note) : ""}</span><br>${r.payout_phone ? `<span class="muted sm">Number: ${esc(r.payout_phone)}</span><br>` : ""}${payLine(r)}</span><span>${act || ""}</span></div></div>`;
+    const busy = r => r.payout_state === "processing" || r.payout_state === "sending";
+    return `<div class="adm-filters"><button type="button" class="btn sm" data-adm="add-prize">Add a prize</button></div>
+    <p class="muted">Prize money is paid by you. “To wallet” credits the winner's Game Boi wallet instantly, “Send via Monime” pays their mobile money number.</p>
+    <h3>Waiting to be paid</h3>${wait.map(r => card(r, payBtns("prize", r, busy(r) ? "" : `<button class="btn sm alt" data-adm="prize-wallet" data-id="${r.id}">To wallet</button><button class="btn sm alt" data-adm="prize-paid" data-id="${r.id}">Mark as paid</button>`))).join("") || `<div class="empty">No prizes waiting.</div>`}
+    <h3>Paid</h3>${done.map(r => card(r)).join("") || `<div class="empty">Nothing yet.</div>`}`;
+  }
+
+  /* ---------- Sales report ---------- */
+  const iso = d => d.toISOString().slice(0, 10);
+  const lastReport = { v: null };
+  function download(name, lines, type) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n")], { type: type || "text/csv;charset=utf-8" }));
+    a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  async function salesBox(from, to) {
+    const { data, error } = await sb.rpc("admin_sales_report", { p_from: from, p_to: to });
+    if (error) return msg(error.message);
+    lastReport.v = data;
+    const n = k => Number(data[k]) || 0, net = n("collected") - n("refunded");
+    const tile = (v, l) => `<div class="card stat adm-tile"><b>${esc(v)}</b>${esc(l)}</div>`;
+    const tbl = (head, rows) => rows.length ? `<div class="scroll"><table><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : `<div class="empty">Nothing in this period.</div>`;
+    return `<div class="adm-stats">${tile(sle(n("collected")), "Entry fees collected (" + n("entries") + " entries)")}${tile(sle(n("refunded")), "Refunded (" + n("refund_count") + ")")}${tile(sle(net), "Net after refunds")}
+      ${tile(sle(n("via_wallet")), "Paid from wallets")}${tile(sle(n("topups")), "Wallet top-ups (not income)")}${tile(sle(n("prizes_paid")), "Prizes paid out")}${tile(sle(n("withdrawals_paid")), "Cash-outs paid")}</div>
+    <div class="card"><h3>Per day</h3>${chart(data.by_day || [])}</div>
+    <h3>By tournament</h3>${tbl(["Tournament", "Entries", "Collected", "Refunded"], (data.by_tournament || []).map(x => [x.name, x.entries, sle(x.collected), sle(x.refunded)]))}
+    <h3>Top players by spending</h3>${tbl(["Player", "Entries", "Spent"], (data.by_player || []).map(x => [x.name, x.entries, sle(x.spent)]))}
+    <p class="muted sm">Top-ups are money players put in their wallet. They count as income only when spent on an entry. Dates are by payment day.</p>`;
+  }
+  async function sales() {
+    const t = new Date(), f = new Date(Date.now() - 29 * 864e5);
+    return `<form id="adm-sales" class="adm-filters"><label class="sm">From <input type="date" name="from" value="${iso(f)}" required></label><label class="sm">To <input type="date" name="to" value="${iso(t)}" required></label><button class="btn sm">Show</button>
+      ${[["7", "7 days"], ["30", "30 days"], ["90", "90 days"], ["m", "This month"]].map(([k, l]) => `<button type="button" class="chipbtn" data-adm="sp" data-d="${k}">${l}</button>`).join("")}
+      <button type="button" class="btn sm alt" data-adm="sales-csv">Download CSV</button></form>
+    <div id="adm-sbox">${await salesBox(iso(f), iso(t))}</div>`;
+  }
+  function salesCsv() {
+    const d = lastReport.v; if (!d) return say("Nothing to export.");
+    const L = [["Sales report", d.from, d.to], ["Collected", d.collected], ["Entries", d.entries], ["Refunded", d.refunded], ["Paid from wallets", d.via_wallet], ["Wallet top-ups", d.topups], ["Prizes paid", d.prizes_paid], ["Cash-outs paid", d.withdrawals_paid], [],
+      ["Day", "Collected", "Entries"], ...(d.by_day || []).map(x => [x.day, x.total, x.n]), [], ["Tournament", "Entries", "Collected", "Refunded"], ...(d.by_tournament || []).map(x => [x.name, x.entries, x.collected, x.refunded]),
+      [], ["Player", "Entries", "Spent"], ...(d.by_player || []).map(x => [x.name, x.entries, x.spent])];
+    download("gameboi-sales-" + d.from + "-to-" + d.to + ".csv", L.map(r => r.map(csvCell).join(",")));
   }
 
   /* ---------- Tournaments ---------- */
@@ -177,13 +275,15 @@
   }
 
   /* ---------- Users ---------- */
-  const urow = p => `<div class="card row adm-u"><span><b>${esc(p.username)}</b> ${p.suspended ? '<span class="tag s-disputed">suspended</span>' : ""}<br><span class="muted sm">Joined ${esc(new Date(p.created_at).toLocaleDateString())}</span></span>
-    <span>${user && p.id === user.id ? '<span class="muted sm">You</span>' : `<button class="btn sm alt" data-adm="msg-user" data-id="${p.id}" data-name="${esc(p.username)}">Message</button><button class="btn sm${p.suspended ? "" : " alt"}" data-act="sus" data-id="${p.id}" data-v="${!p.suspended}">${p.suspended ? "Restore" : "Suspend"}</button>`}</span></div>`;
+  let staffSet = new Set();
+  const urow = p => `<div class="card row adm-u"><span><b>${esc(p.username)}</b> ${p.suspended ? '<span class="tag s-disputed">suspended</span>' : ""}${staffSet.has(p.id) ? ' <span class="tag">staff</span>' : ""}<br><span class="muted sm">Joined ${esc(new Date(p.created_at).toLocaleDateString())}</span></span>
+    <span>${user && p.id === user.id ? '<span class="muted sm">You</span>' : `<button class="btn sm alt" data-adm="msg-user" data-id="${p.id}" data-name="${esc(p.username)}">Message</button>${isAdmin ? `<button class="btn sm alt" data-adm="wallet" data-id="${p.id}" data-name="${esc(p.username)}">Wallet</button><button class="btn sm alt" data-adm="staff" data-id="${p.id}" data-name="${esc(p.username)}" data-on="${!staffSet.has(p.id)}">${staffSet.has(p.id) ? "Remove staff" : "Make staff"}</button><button class="btn sm${p.suspended ? "" : " alt"}" data-act="sus" data-id="${p.id}" data-v="${!p.suspended}">${p.suspended ? "Restore" : "Suspend"}</button>` : ""}`}</span></div>`;
   async function users() {
     const { data, error } = await sb.from("profiles").select("id,username,suspended,created_at").order("created_at", { ascending: false }).limit(50);
     if (error) return msg(error.message);
+    if (isAdmin) { const st = await sb.rpc("admin_list_staff"); staffSet = new Set((st.data || []).map(x => x.user_id)); }
     return `<form id="adm-us" class="adm-search"><input name="q" placeholder="Find a player by username" maxlength="20" aria-label="Find a player"><button class="btn sm">Search</button></form>
-    <div id="adm-ul">${(data || []).map(urow).join("") || `<div class="empty">No players yet.</div>`}</div><p class="muted sm">Showing the newest 50. Use search to find anyone else. Admin rights can only be given in the Supabase SQL editor.</p>`;
+    <div id="adm-ul">${(data || []).map(urow).join("") || `<div class="empty">No players yet.</div>`}</div><p class="muted sm">Showing the newest 50. Use search to find anyone else. Staff can decide refunds and message players but cannot move money. Admin rights can only be given in the Supabase SQL editor.</p>`;
   }
 
   /* ---------- Reports and disputes ---------- */
@@ -219,10 +319,15 @@
   }
 
   /* ---------- Page ---------- */
-  const TAB = { payments, refunds, tournaments, users, reports, messages, activity };
+  const TAB = { payments, refunds, cashouts, prizes, sales, tournaments, users, reports, messages, activity };
   views["/admin"] = async sub => {
-    if (!isAdmin) return `<div class="empty">Admins only.</div>`;
-    const cur = Object.prototype.hasOwnProperty.call(TAB, sub) ? sub : "";
+    const staffOnly = !isAdmin && typeof isStaff !== "undefined" && isStaff;
+    if (!isAdmin && !staffOnly) return `<div class="empty">Admins only.</div>`;
+    let cur = Object.prototype.hasOwnProperty.call(TAB, sub) && tabsFor().some(t => t[0] === sub) ? sub : "";
+    if (staffOnly) {
+      if (cur === "") cur = "refunds"; // staff have no overview: the dashboard numbers are admin only
+      return head(cur, null) + await TAB[cur]();
+    }
     const sr = await sb.rpc("admin_dashboard_stats");
     lastStats = sr.error ? null : sr.data;
     const body = cur === "" ? await overview(lastStats, sr.error) : await TAB[cur]();
@@ -235,13 +340,13 @@
     const h = await oPay();
     if (!user) return h;
     const [p, r] = await Promise.all([
-      sb.from("payments").select("id,amount,currency,created_at,tournaments(name)").eq("user_id", user.id).eq("status", "successful").order("created_at", { ascending: false }).limit(50),
+      sb.from("payments").select("id,amount,currency,created_at,provider,purpose,tournaments(name)").eq("user_id", user.id).eq("status", "successful").neq("purpose", "wallet_topup").order("created_at", { ascending: false }).limit(50),
       sb.from("refund_requests").select("id,payment_id,amount,currency,status,reason,admin_note,refund_reference,payout_phone,created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(50)]);
     if (r.error || p.error) return h; // v9 not installed yet: page works as before
     const open = new Set((r.data || []).filter(isOpenRefund).map(x => x.payment_id));
     const can = (p.data || []).filter(x => !open.has(x.id));
     return h + (can.length ? `<h3>Need your money back?</h3><p class="muted sm">Entry fees are not refundable unless the tournament is cancelled or the host's rules say otherwise. You can still ask, and an admin will review it.</p>
-      ${can.map(x => `<div class="card row"><span>${esc(x.tournaments?.name || "Entry fee")} · <b>${esc(x.amount)} ${esc(x.currency)}</b><br><span class="muted sm">${esc(when(x.created_at))}</span></span><button class="btn sm alt" data-adm="req-refund" data-id="${x.id}">Ask for a refund</button></div>`).join("")}` : "") +
+      ${can.map(x => `<div class="card row"><span>${esc(x.tournaments?.name || "Entry fee")} · <b>${esc(x.amount)} ${esc(x.currency)}</b><br><span class="muted sm">${esc(when(x.created_at))}</span></span><button class="btn sm alt" data-adm="req-refund" data-id="${x.id}" data-wallet="${x.provider === "wallet" ? 1 : 0}">Ask for a refund</button></div>`).join("")}` : "") +
       ((r.data || []).length ? `<h3>Your refund requests</h3>${r.data.map(x => `<div class="card row"><span><b>${esc(x.amount)} ${esc(x.currency)}</b> ${pill(x.status)}<br><span class="muted sm">${esc(when(x.created_at))} · ${esc(x.reason)}${x.admin_note ? " · Admin: " + esc(x.admin_note) : ""}${x.refund_reference ? " · Reference " + esc(x.refund_reference) : ""}${isOpenRefund(x) && x.payout_phone ? " · Refund to " + esc(x.payout_phone) : ""}</span></span>${isOpenRefund(x) ? `<button class="btn sm${x.payout_phone ? " alt" : ""}" data-adm="set-phone" data-id="${x.id}">${x.payout_phone ? "Change number" : "Add your number"}</button>` : ""}</div>`).join("")}` : "");
   };
 
@@ -256,10 +361,11 @@
     if (b.disabled) return;
     let call = null, done = "Done.";
     if (a === "req-refund") {
-      const v = await askForm("Ask for a refund", "An admin reviews every request. Tell us why, and which mobile money number should get the money.",
-        [{ name: "reason", label: "Why do you want a refund?", long: true, required: true, min: 3 }, PHONE(true, "The Orange Money or Afrimoney number we should send the refund to.")], "Send request");
+      const w = b.dataset.wallet === "1";
+      const v = await askForm("Ask for a refund", w ? "You paid from your wallet, so an approved refund goes back to your wallet." : "An admin reviews every request. Tell us why, and which mobile money number should get the money.",
+        [{ name: "reason", label: "Why do you want a refund?", long: true, required: true, min: 3 }].concat(w ? [] : [PHONE(true, "The Orange Money or Afrimoney number we should send the refund to.")]), "Send request");
       if (!v) return;
-      call = () => sb.rpc("request_refund", { p_payment: id, p_reason: v.reason, p_phone: v.phone }); done = "Refund request sent.";
+      call = () => sb.rpc("request_refund", { p_payment: id, p_reason: v.reason, p_phone: w ? null : v.phone }); done = "Refund request sent.";
     } else if (a === "set-phone") {
       const v = await askForm("Mobile money number", "This is where the refund will be sent.", [PHONE(true, "Digits only, for example 076123456.")], "Save number");
       if (!v) return;
@@ -290,6 +396,70 @@
       if (!v) return;
       call = () => sb.rpc("admin_notify_user", { p_u: id, p_body: v.text }); done = "Message sent.";
     }
+    else if (a === "send") {
+      const kind = b.dataset.kind, wd = kind === "withdrawal";
+      const f = [{ name: "provider", label: "Send through", type: "select", options: PROV, value: b.dataset.prov || "m17" }];
+      if (!wd) f.push(Object.assign(PHONE(true, "Check this carefully. Money sent to a wrong number cannot be taken back."), { value: b.dataset.phone || "" }));
+      const v = await askForm("Send via Monime", "This really sends " + sle(b.dataset.amt) + " from your Monime balance." + (wd ? " Number: " + (b.dataset.phone || "") + "." : "") + " Test with a very small amount first.", f, "Send money now");
+      if (!v) return;
+      call = () => callPayout({ action: "send", kind, id, provider: v.provider, phone: wd ? undefined : v.phone });
+      done = d => PAYMSG[d && d.state] || "Done.";
+    } else if (a === "sync") {
+      call = () => callPayout({ action: "sync", kind: b.dataset.kind, id });
+      done = d => PAYMSG[d && d.state] || "Checked.";
+    } else if (a === "reset") {
+      if (!confirm("Only reset after you checked the Monime dashboard and confirmed the money was NOT sent. Reset now?")) return;
+      call = () => sb.rpc("admin_reset_payout", { p_kind: b.dataset.kind, p_id: id }); done = "Reset. You can try again.";
+    } else if (a === "to-wallet") {
+      if (!confirm("Put this refund into the player's Game Boi wallet now?")) return;
+      call = () => sb.rpc("admin_refund_to_wallet", { p_id: id }); done = "Refunded to the player's wallet.";
+    } else if (a === "wd-paid") {
+      const v = await askForm("Record the cash-out", "Only after the money has really been sent.", [{ name: "ref", label: "Transaction reference", required: true, min: 3 }], "Mark as paid");
+      if (!v) return;
+      call = () => sb.rpc("admin_mark_withdrawal_paid", { p_id: id, p_reference: v.ref }); done = "Marked as paid.";
+    } else if (a === "wd-reject") {
+      const v = await askForm("Decline this cash-out", "The money goes back to the player's wallet.", [{ name: "note", label: "Why? The player will see this.", long: true, required: true, min: 3 }], "Decline");
+      if (!v) return;
+      call = () => sb.rpc("admin_reject_withdrawal", { p_id: id, p_note: v.note }); done = "Declined. The money is back in the wallet.";
+    } else if (a === "prize-wallet") {
+      if (!confirm("Credit this prize to the winner's wallet now?")) return;
+      call = () => sb.rpc("admin_pay_prize_to_wallet", { p_id: id }); done = "Prize credited to the wallet.";
+    } else if (a === "prize-paid") {
+      const v = await askForm("Record the prize payment", "Only after the money has really been sent.", [{ name: "note", label: "Reference or note", required: true, min: 3 }], "Mark as paid");
+      if (!v) return;
+      call = () => sb.rpc("mark_payout_paid", { p_id: id, p_note: v.note }); done = "Marked as paid.";
+    } else if (a === "add-prize") {
+      const { data: ts } = await sb.from("tournaments").select("id,name").order("start_at", { ascending: false }).limit(40);
+      const v = await askForm("Add a prize", "The winner must be a player of that tournament.", [
+        { name: "t", label: "Tournament", type: "select", options: (ts || []).map(t => [t.id, t.name]) },
+        { name: "place", label: "Place (1 to 10)", type: "number", mode: "numeric", required: true, max: 2, value: "1" },
+        { name: "who", label: "Winner's username", required: true, min: 2, max: 20 },
+        { name: "amt", label: "Prize (SLE)", type: "number", mode: "decimal", step: "0.01", required: true, max: 12 }], "Save prize");
+      if (!v) return;
+      call = async () => {
+        const { data: pr } = await sb.from("profiles").select("id").eq("username", v.who.replace(/^@/, "")).maybeSingle();
+        if (!pr) return { error: { message: "No player with that username." } };
+        return sb.rpc("set_payout", { p_t: v.t, p_place: Number(v.place), p_user: pr.id, p_amount: Number(v.amt) });
+      };
+      done = "Prize saved.";
+    } else if (a === "wallet") {
+      const { data: bal, error: be } = await sb.rpc("admin_wallet_of", { p_user: id });
+      if (be) return alert(be.message);
+      const v = await askForm("Wallet of " + (b.dataset.name || "player"), "Balance: " + sle(bal) + ". To fix a mistake, enter an amount (use a minus to take money away) and a reason. Leave the amount empty to just look.",
+        [{ name: "amt", label: "Adjust by (SLE)", type: "number", mode: "decimal", step: "0.01", max: 12 }, { name: "note", label: "Reason (kept in the record)", long: true }], "Apply");
+      if (!v || !v.amt || Number(v.amt) === 0) return;
+      if (!v.note || v.note.length < 3) return alert("Please give a reason.");
+      call = () => sb.rpc("admin_wallet_adjust", { p_user: id, p_amount: Number(v.amt), p_note: v.note }); done = "Wallet adjusted.";
+    } else if (a === "staff") {
+      const on = b.dataset.on === "true";
+      if (!confirm(on ? "Make " + b.dataset.name + " staff? They can decide refunds and message players, but cannot move money." : "Remove staff rights from " + b.dataset.name + "?")) return;
+      call = () => sb.rpc("admin_set_staff", { p_user: id, p_on: on }); done = on ? "Now staff." : "Staff rights removed.";
+    } else if (a === "sp") {
+      const t = new Date(); let f = new Date(Date.now() - (Number(b.dataset.d) - 1) * 864e5);
+      if (b.dataset.d === "m") f = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), 1));
+      const form = app.querySelector("#adm-sales"); form.from.value = iso(f); form.to.value = iso(t);
+      form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true })); return;
+    } else if (a === "sales-csv") { salesCsv(); return; }
     if (!call) return;
     b.disabled = true;
     const { data, error } = await call();
@@ -315,6 +485,12 @@
       if (error) return alert(error.message);
       e.target.reset(); const c = app.querySelector("#adm-bcn"); if (c) c.textContent = "0";
       say("Sent to " + data + " player(s).");
+    } else if (e.target.id === "adm-sales") {
+      e.preventDefault();
+      const fd = new FormData(e.target), box = app.querySelector("#adm-sbox");
+      if (box) box.innerHTML = `<p class="muted">Loading…</p>`;
+      const html = await salesBox(fd.get("from"), fd.get("to"));
+      const b2 = app.querySelector("#adm-sbox"); if (b2) b2.innerHTML = html;
     } else if (e.target.id === "adm-us") {
       e.preventDefault();
       const q = String(new FormData(e.target).get("q") || "").replace(/[^A-Za-z0-9_]/g, "");

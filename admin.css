@@ -41,3 +41,11 @@ tr[hidden]{display:none}
 .adm-box input,.adm-box textarea{display:block;width:100%;margin-top:6px;box-sizing:border-box}
 .adm-box small{display:block;color:var(--mut,#9fb0d0);font-weight:400;margin-top:4px}
 .adm-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.adm-actions .btn{margin:0}
+
+/* v11: wallet, cash-outs, prizes, sales */
+.adm-box select{display:block;width:100%;margin-top:6px;box-sizing:border-box}
+.adm-filters label{display:flex;align-items:center;gap:6px}.adm-filters input[type=date]{flex:0 0 auto;max-width:160px}
+.wal-card{text-align:center}.wal-bal{display:block;font-size:34px;margin:6px 0 12px;color:var(--green,#39ff14)}
+.wal-btns{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:8px}.wal-btns .btn{margin:0}
+.wal-in{color:var(--green,#39ff14)}.wal-out{color:#ffb4b4}
+.sheet.pay input[type=number],.sheet.pay input[type=tel]{width:100%;box-sizing:border-box}
