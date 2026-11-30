@@ -91,3 +91,13 @@ Run `supabase_schema_v11_wallet_payouts.sql` once in Supabase (after v9 and v10)
 ### Automatic payouts through Monime (OFF by default)
 `supabase functions deploy send-payout`, then set the secret `MONIME_PAYOUTS=on`. Optional secrets: `MONIME_MOMO_TYPE` (default `momo`) and `MONIME_PHONE_FORMAT` (`intl` = 23276123456, default, or `local` = 076123456).
 The Monime mobile-money destination format could not be confirmed from their public docs, so **test with the smallest amount first** and adjust those two secrets if Monime refuses. Money is only marked as sent when Monime reports the payout completed, and a retry reuses the same idempotency key so nothing is paid twice. With the switch off, the "Send via Monime" button just says so; send by hand and use "Mark as refunded / paid".
+
+## Upgrade v12: bans and appeals, reminders, tournament extras, earnings, theme and Krio
+Run `supabase_schema_v12_bans_reminders.sql` once in Supabase (after v11).
+
+- **Suspensions**: Admin > Users > Suspend asks for a reason (the player sees it) and a length (1, 7, 30 days or until restored). Ended bans lift themselves. Only admins suspend or restore.
+- **Appeals**: a suspended player sees a notice with the reason and one appeal box. Admins answer in Admin > Appeals (restore, or keep with a reason).
+- **Reminders**: registered players are notified 1 day and 1 hour before a tournament starts. The app triggers this when people open it. For exact timing also schedule it in Supabase: `select cron.schedule('gb-housekeeping','*/10 * * * *','select run_housekeeping()');`
+- **Tournament pages**: live countdown, Share, and Add to calendar (.ics with a 1 hour alarm).
+- **My earnings** (`#/earnings`, private): prizes won and received, entries, refunds, cash-outs, wallet, win history.
+- **Settings on My account**: Dark/Light (a simple colour inversion, so a few screens may look imperfect) and English/Krio for the main buttons and menus. The Krio words are a short list in `v12.js`; please have a native speaker check them.

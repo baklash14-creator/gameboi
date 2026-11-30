@@ -45,13 +45,13 @@
   }
 
   const TABS = [["", "Overview"], ["payments", "Payments"], ["refunds", "Refunds"], ["cashouts", "Cash-outs"], ["prizes", "Prizes"], ["sales", "Sales"], ["tournaments", "Tournaments"],
-    ["users", "Users"], ["reports", "Reports"], ["messages", "Messages"], ["activity", "Activity"]];
+    ["users", "Users"], ["appeals", "Appeals"], ["reports", "Reports"], ["messages", "Messages"], ["activity", "Activity"]];
 
   const STAFF_TABS = ["payments", "refunds", "users"]; // staff decide refunds and message players; only admins move money
   const tabsFor = () => isAdmin ? TABS : TABS.filter(t => STAFF_TABS.includes(t[0]));
   function head(cur, st) {
     const n = k => Number(st && st[k]) || 0;
-    const badge = { refunds: n("refunds_requested") + n("refunds_approved"), reports: n("reports_open") + n("disputes_open"), payments: n("needs_refund"), cashouts: n("withdrawals_pending"), prizes: n("prizes_pending") };
+    const badge = { refunds: n("refunds_requested") + n("refunds_approved"), reports: n("reports_open") + n("disputes_open"), payments: n("needs_refund"), cashouts: n("withdrawals_pending"), prizes: n("prizes_pending"), appeals: n("appeals_open") };
     return `<h1>${isAdmin ? "Admin" : "Staff"}</h1><nav class="adm-tabs" aria-label="Admin sections">${tabsFor().map(([k, t]) =>
       `<a href="#/admin${k ? "/" + k : ""}" class="${k === cur ? "on" : ""}"${k === cur ? ' aria-current="page"' : ""}>${esc(t)}${badge[k] ? `<b>${badge[k]}</b>` : ""}</a>`).join("")}</nav>`;
   }
@@ -262,6 +262,20 @@
     download("gameboi-sales-" + d.from + "-to-" + d.to + ".csv", L.map(r => r.map(csvCell).join(",")));
   }
 
+  /* ---------- Appeals (suspended players asking to be restored) ---------- */
+  async function appeals() {
+    const { data, error } = await sb.from("appeals").select("id,user_id,message,status,note,created_at,decided_at,u:profiles!appeals_user_id_fkey(username)").order("created_at", { ascending: false }).limit(100);
+    if (error) return missing(error) ? SETUP.replace("v9_admin", "v12_bans_reminders") : msg(error.message);
+    const rows = data || [], open = rows.filter(x => x.status === "open"), done = rows.filter(x => x.status !== "open").slice(0, 30);
+    const ids = [...new Set(open.map(x => x.user_id))];
+    const { data: bans } = ids.length ? await sb.from("user_bans").select("user_id,reason,until").in("user_id", ids) : { data: [] };
+    const ban = Object.fromEntries((bans || []).map(b => [b.user_id, b]));
+    const card = (x, act) => `<div class="card adm-r"><div class="row"><span><b>${esc(x.u?.username || "?")}</b> ${pill(x.status)}<br><span class="muted sm">${esc(when(x.created_at))}</span><br>
+      ${ban[x.user_id] ? `<span class="muted sm">Suspended for: ${esc(ban[x.user_id].reason)}${ban[x.user_id].until ? " · ends " + esc(when(ban[x.user_id].until)) : " · no end date"}</span><br>` : ""}“${esc(x.message)}”${x.note ? `<br><span class="muted sm">Answer: ${esc(x.note)}</span>` : ""}</span><span>${act || ""}</span></div></div>`;
+    return `<h3>Waiting for an answer</h3>${open.map(x => card(x, isAdmin ? `<button class="btn sm" data-adm="appeal-yes" data-id="${x.id}">Restore account</button><button class="btn sm alt" data-adm="appeal-no" data-id="${x.id}">Keep suspended</button>` : "")).join("") || `<div class="empty">No appeals waiting.</div>`}
+    <h3>Answered</h3>${done.map(x => card(x)).join("") || `<div class="empty">Nothing yet.</div>`}`;
+  }
+
   /* ---------- Tournaments ---------- */
   async function tournaments() {
     const { data, error } = await sb.from("tournaments").select("id,name,status,entry_fee,currency,max_participants,start_at,games(name),participants(count)")
@@ -277,13 +291,13 @@
   /* ---------- Users ---------- */
   let staffSet = new Set();
   const urow = p => `<div class="card row adm-u"><span><b>${esc(p.username)}</b> ${p.suspended ? '<span class="tag s-disputed">suspended</span>' : ""}${staffSet.has(p.id) ? ' <span class="tag">staff</span>' : ""}<br><span class="muted sm">Joined ${esc(new Date(p.created_at).toLocaleDateString())}</span></span>
-    <span>${user && p.id === user.id ? '<span class="muted sm">You</span>' : `<button class="btn sm alt" data-adm="msg-user" data-id="${p.id}" data-name="${esc(p.username)}">Message</button>${isAdmin ? `<button class="btn sm alt" data-adm="wallet" data-id="${p.id}" data-name="${esc(p.username)}">Wallet</button><button class="btn sm alt" data-adm="staff" data-id="${p.id}" data-name="${esc(p.username)}" data-on="${!staffSet.has(p.id)}">${staffSet.has(p.id) ? "Remove staff" : "Make staff"}</button><button class="btn sm${p.suspended ? "" : " alt"}" data-act="sus" data-id="${p.id}" data-v="${!p.suspended}">${p.suspended ? "Restore" : "Suspend"}</button>` : ""}`}</span></div>`;
+    <span>${user && p.id === user.id ? '<span class="muted sm">You</span>' : `<button class="btn sm alt" data-adm="msg-user" data-id="${p.id}" data-name="${esc(p.username)}">Message</button>${isAdmin ? `<button class="btn sm alt" data-adm="wallet" data-id="${p.id}" data-name="${esc(p.username)}">Wallet</button><button class="btn sm alt" data-adm="staff" data-id="${p.id}" data-name="${esc(p.username)}" data-on="${!staffSet.has(p.id)}">${staffSet.has(p.id) ? "Remove staff" : "Make staff"}</button>${p.suspended ? `<button class="btn sm" data-adm="restore" data-id="${p.id}" data-name="${esc(p.username)}">Restore</button>` : `<button class="btn sm alt" data-adm="suspend" data-id="${p.id}" data-name="${esc(p.username)}">Suspend</button>`}` : ""}`}</span></div>`;
   async function users() {
     const { data, error } = await sb.from("profiles").select("id,username,suspended,created_at").order("created_at", { ascending: false }).limit(50);
     if (error) return msg(error.message);
     if (isAdmin) { const st = await sb.rpc("admin_list_staff"); staffSet = new Set((st.data || []).map(x => x.user_id)); }
     return `<form id="adm-us" class="adm-search"><input name="q" placeholder="Find a player by username" maxlength="20" aria-label="Find a player"><button class="btn sm">Search</button></form>
-    <div id="adm-ul">${(data || []).map(urow).join("") || `<div class="empty">No players yet.</div>`}</div><p class="muted sm">Showing the newest 50. Use search to find anyone else. Staff can decide refunds and message players but cannot move money. Admin rights can only be given in the Supabase SQL editor.</p>`;
+    <div id="adm-ul">${(data || []).map(urow).join("") || `<div class="empty">No players yet.</div>`}</div><p class="muted sm">Showing the newest 50. Use search to find anyone else. Staff can decide refunds and message players but cannot move money or suspend players. Admin rights can only be given in the Supabase SQL editor.</p>`;
   }
 
   /* ---------- Reports and disputes ---------- */
@@ -319,7 +333,7 @@
   }
 
   /* ---------- Page ---------- */
-  const TAB = { payments, refunds, cashouts, prizes, sales, tournaments, users, reports, messages, activity };
+  const TAB = { payments, refunds, cashouts, prizes, sales, tournaments, users, appeals, reports, messages, activity };
   views["/admin"] = async sub => {
     const staffOnly = !isAdmin && typeof isStaff !== "undefined" && isStaff;
     if (!isAdmin && !staffOnly) return `<div class="empty">Admins only.</div>`;
@@ -330,6 +344,7 @@
     }
     const sr = await sb.rpc("admin_dashboard_stats");
     lastStats = sr.error ? null : sr.data;
+    if (lastStats) { const ap = await sb.from("appeals").select("id").eq("status", "open"); lastStats.appeals_open = ap.error ? 0 : (ap.data || []).length; }
     const body = cur === "" ? await overview(lastStats, sr.error) : await TAB[cur]();
     return head(cur, lastStats) + body;
   };
@@ -454,6 +469,22 @@
       const on = b.dataset.on === "true";
       if (!confirm(on ? "Make " + b.dataset.name + " staff? They can decide refunds and message players, but cannot move money." : "Remove staff rights from " + b.dataset.name + "?")) return;
       call = () => sb.rpc("admin_set_staff", { p_user: id, p_on: on }); done = on ? "Now staff." : "Staff rights removed.";
+    } else if (a === "suspend") {
+      const v = await askForm("Suspend " + (b.dataset.name || "this player"), "They can still log in and look around, but cannot join, trade or post. They see your reason and can appeal.", [
+        { name: "why", label: "Reason (the player sees it)", long: true, required: true, min: 3 },
+        { name: "days", label: "For how long?", type: "select", options: [["", "Until an admin restores them"], ["1", "1 day"], ["7", "7 days"], ["30", "30 days"]], value: "" }], "Suspend");
+      if (!v) return;
+      call = () => sb.rpc("admin_set_suspension", { p_user: id, p_on: true, p_reason: v.why, p_days: v.days ? Number(v.days) : null }); done = "Player suspended.";
+    } else if (a === "restore") {
+      if (!confirm("Restore " + (b.dataset.name || "this player") + "?")) return;
+      call = () => sb.rpc("admin_set_suspension", { p_user: id, p_on: false }); done = "Player restored.";
+    } else if (a === "appeal-yes") {
+      if (!confirm("Accept this appeal and restore the account?")) return;
+      call = () => sb.rpc("admin_decide_appeal", { p_id: id, p_restore: true, p_note: null }); done = "Account restored.";
+    } else if (a === "appeal-no") {
+      const v = await askForm("Keep suspended", "", [{ name: "note", label: "Why does the suspension stay? The player sees this.", long: true, required: true, min: 3 }], "Send answer");
+      if (!v) return;
+      call = () => sb.rpc("admin_decide_appeal", { p_id: id, p_restore: false, p_note: v.note }); done = "Answer sent.";
     } else if (a === "sp") {
       const t = new Date(); let f = new Date(Date.now() - (Number(b.dataset.d) - 1) * 864e5);
       if (b.dataset.d === "m") f = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), 1));

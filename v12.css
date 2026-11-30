@@ -1,0 +1,9 @@
+/* v12 */
+.v12-x{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:10px 0}
+.v12-cd{font-weight:800;color:var(--green,#39ff14)}
+.v12-xb{display:flex;flex-wrap:wrap;gap:6px}.v12-xb .btn{margin:0}
+.v12-ban{border-color:#ff4d4d99;background:#2a0f14;margin:0 0 14px}
+.v12-ban textarea{display:block;width:100%;box-sizing:border-box;margin:6px 0 8px}
+.v12-set .chipbtn{margin-right:4px}
+html[data-theme=light]{filter:invert(.93) hue-rotate(180deg);background:#fff}
+html[data-theme=light] img,html[data-theme=light] video,html[data-theme=light] canvas,html[data-theme=light] svg image{filter:invert(1) hue-rotate(180deg)}
