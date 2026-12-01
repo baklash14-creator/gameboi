@@ -283,8 +283,8 @@
     if (error) return msg(error.message);
     const rows = (data || []).map(t => `<tr><td><a href="#/t/${t.id}">${esc(t.name)}</a><br><span class="muted sm">${esc(t.games?.name || "")}</span></td><td>${esc(when(t.start_at))}</td>
       <td>${Number(t.entry_fee) ? esc(t.entry_fee + " " + t.currency) : "Free"}</td><td>${esc(t.participants?.[0]?.count ?? 0)}/${esc(t.max_participants)}</td><td>${pill(t.status)}</td>
-      <td>${["open", "closed", "live"].includes(t.status) ? `<button class="btn sm alt" data-adm="cancel-t" data-id="${t.id}" data-name="${esc(t.name)}">Cancel &amp; refund</button>` : ""}</td></tr>`).join("");
-    return `<p class="muted">Cancelling a tournament tells every player and starts a refund for everyone who paid. You then send the money and record it on the Refunds tab.</p>
+      <td>${["open", "closed", "live"].includes(t.status) ? `<button class="btn sm alt" data-adm="cancel-t" data-id="${t.id}" data-name="${esc(t.name)}">Cancel &amp; refund</button>` : ""}${isAdmin ? `<button class="btn sm alt" data-adm="del-t" data-id="${t.id}" data-name="${esc(t.name)}">Delete</button>` : ""}</td></tr>`).join("");
+    return `<p class="muted">Cancelling a tournament tells every player and starts a refund for everyone who paid. You then send the money and record it on the Refunds tab. Delete removes a tournament completely (only when no entry fees are paid or waiting).</p>
     ${rows ? `<div class="scroll"><table><thead><tr><th>Tournament</th><th>Starts</th><th>Entry</th><th>Players</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty">No tournaments yet.</div>`}`;
   }
 
@@ -406,6 +406,10 @@
       const v = await askForm("Cancel “" + (b.dataset.name || "this tournament") + "”", "All players are told, and everyone who paid gets a refund. This cannot be undone.", [{ name: "why", label: "Reason (players see it)", long: true, required: true, min: 3 }], "Cancel tournament");
       if (!v) return;
       call = () => sb.rpc("admin_cancel_tournament", { p_t: id, p_reason: v.why }); done = n => "Tournament cancelled. " + n + " refund(s) started.";
+    } else if (a === "del-t") {
+      if (!isAdmin) return;
+      if (!confirm("Delete “" + (b.dataset.name || "this tournament") + "” for good?\n\nIts fixtures, teams and prize records are removed and players are told. This cannot be undone.\nIf players paid, refund them first.")) return;
+      call = () => sb.rpc("admin_delete_tournament", { p_t: id }); done = "Tournament deleted.";
     } else if (a === "msg-user") {
       const v = await askForm("Message " + (b.dataset.name || "this player"), "It shows in their notifications.", [{ name: "text", label: "Message", long: true, required: true, min: 3 }], "Send");
       if (!v) return;
