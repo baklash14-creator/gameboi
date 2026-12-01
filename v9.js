@@ -1,0 +1,140 @@
+/* v9: match poster generator. Loads after v8.js. */
+(function () {
+  "use strict";
+  if (typeof views === "undefined" || typeof sb === "undefined" || !sb) return;
+  var toast = function (m) { try { window.GBfx && GBfx.toast ? GBfx.toast(m) : alert(m); } catch (e) { alert(m); } };
+  var when = function (d) { return new Date(d).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }); };
+  var dateOnly = function (d) { return new Date(d).toLocaleDateString([], { weekday: "short", day: "numeric", month: "long", year: "numeric" }); };
+  var E = function (s) { return esc(s); };
+  var tab = "home";
+
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest('[data-a9="poster"]');
+    if (b) openPoster(b.dataset.mid, b.dataset.tid);
+  });
+
+  /* ================= MATCH POSTERS ================= */
+  var THEMES = {
+    green:  { name: "Neon green", a: "#39ff14", b: "#0b3d1a", bg: "#05070d" },
+    blue:   { name: "Electric blue", a: "#38bdf8", b: "#0c2a4a", bg: "#04060f" },
+    gold:   { name: "Gold", a: "#fbbf24", b: "#4a3406", bg: "#0a0805" },
+    pink:   { name: "Hot pink", a: "#ff3d9a", b: "#4a0c2c", bg: "#0a040a" }
+  };
+  var posterState = null;
+
+  function fit(ctx, text, maxW, size, weight) {
+    var s = size;
+    do { ctx.font = weight + " " + s + "px Impact, 'Arial Black', Arial, sans-serif"; s -= 4; } while (ctx.measureText(text).width > maxW && s > 28);
+  }
+  function drawPoster(cv, d, th) {
+    var W = 1080, H = 1350, c = cv.getContext("2d"); cv.width = W; cv.height = H;
+    c.fillStyle = th.bg; c.fillRect(0, 0, W, H);
+    var g = c.createRadialGradient(W / 2, 520, 40, W / 2, 520, 820); g.addColorStop(0, th.b); g.addColorStop(1, th.bg); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    c.save(); c.globalAlpha = 0.07; c.strokeStyle = th.a; c.lineWidth = 2;
+    for (var i = -H; i < W; i += 54) { c.beginPath(); c.moveTo(i, H); c.lineTo(i + H, 0); c.stroke(); }
+    c.restore();
+    c.fillStyle = th.a; c.fillRect(0, 0, W, 16); c.fillRect(0, H - 16, W, 16);
+    c.textAlign = "center"; c.textBaseline = "alphabetic";
+    c.fillStyle = th.a; fit(c, "GAME BOI", 900, 64, ""); c.fillText("GAME BOI", W / 2, 110);
+    c.fillStyle = "rgba(255,255,255,.7)"; c.font = "30px Arial, sans-serif"; c.fillText(d.game.toUpperCase(), W / 2, 160);
+    c.fillStyle = "#fff"; fit(c, d.round ? "MATCH DAY" : "TOURNAMENT", 900, 110, ""); c.fillText(d.round ? "MATCH DAY" : "TOURNAMENT", W / 2, 300);
+    c.fillStyle = th.a; c.font = "bold 40px Arial, sans-serif"; c.fillText(d.round ? d.round.toUpperCase() : (d.format || "").toUpperCase(), W / 2, 360);
+    // players
+    var box = function (x, y, name, sub) {
+      c.fillStyle = "rgba(255,255,255,.06)"; c.strokeStyle = th.a; c.lineWidth = 4;
+      c.beginPath(); c.roundRect ? c.roundRect(x, y, 430, 300, 28) : c.rect(x, y, 430, 300); c.fill(); c.stroke();
+      c.fillStyle = th.a; c.beginPath(); c.arc(x + 215, y + 90, 52, 0, 7); c.fill();
+      c.fillStyle = th.bg; c.font = "bold 62px Arial, sans-serif"; c.fillText((name || "?").charAt(0).toUpperCase(), x + 215, y + 112);
+      c.fillStyle = "#fff"; fit(c, name.toUpperCase(), 380, 56, ""); c.fillText(name.toUpperCase(), x + 215, y + 215);
+      c.fillStyle = "rgba(255,255,255,.65)"; c.font = "28px Arial, sans-serif"; c.fillText(sub, x + 215, y + 262);
+    };
+    if (d.p1) {
+      box(50, 430, d.p1, d.e1 ? "Rating " + d.e1 : ""); box(600, 430, d.p2, d.e2 ? "Rating " + d.e2 : "");
+      c.fillStyle = th.a; c.beginPath(); c.arc(W / 2, 580, 62, 0, 7); c.fill();
+      c.fillStyle = th.bg; c.font = "64px Impact, 'Arial Black', sans-serif"; c.fillText("VS", W / 2, 604);
+    } else {
+      c.fillStyle = "#fff"; fit(c, d.name.toUpperCase(), 940, 120, ""); c.fillText(d.name.toUpperCase(), W / 2, 600);
+    }
+    var y0 = d.p1 ? 800 : 700;
+    if (d.p1) { c.fillStyle = "#fff"; fit(c, d.name.toUpperCase(), 940, 64, ""); c.fillText(d.name.toUpperCase(), W / 2, y0); y0 += 40; }
+    // info chips
+    var rows = [["WHEN", d.when], ["PRIZE POOL", d.prize], ["ENTRY", d.fee]];
+    rows.forEach(function (r, i) {
+      var y = y0 + 30 + i * 110;
+      c.fillStyle = "rgba(255,255,255,.06)"; c.fillRect(90, y, 900, 90);
+      c.fillStyle = th.a; c.fillRect(90, y, 10, 90);
+      c.textAlign = "left"; c.fillStyle = "rgba(255,255,255,.6)"; c.font = "bold 26px Arial, sans-serif"; c.fillText(r[0], 130, y + 56);
+      c.textAlign = "right"; c.fillStyle = "#fff"; fit(c, r[1], 620, 44, ""); c.fillText(r[1], 960, y + 62);
+    });
+    c.textAlign = "center";
+    c.fillStyle = th.a; c.font = "bold 40px Arial, sans-serif"; c.fillText("PLAY. COMPETE. WIN.", W / 2, H - 100);
+    c.fillStyle = "rgba(255,255,255,.55)"; c.font = "26px Arial, sans-serif"; c.fillText("Join free: " + d.url.replace(/^https?:\/\//, ""), W / 2, H - 55);
+  }
+
+  async function openPoster(mid, tid) {
+    toast("Making your poster…");
+    var m = null, t = null, a = null, b = null;
+    if (mid) {
+      var mr = await sb.from("matches").select("id,round,p1,p2,tournament_id").eq("id", mid).single(); m = mr.data; tid = m && m.tournament_id;
+    }
+    var tr = await sb.from("tournaments").select("name,format,start_at,entry_fee,prize_pool,currency,games(name)").eq("id", tid).single(); t = tr.data;
+    if (!t) { toast("Could not load this tournament."); return; }
+    if (m && m.p1 && m.p2) {
+      var pr = await sb.from("profiles").select("id,username,elo").in("id", [m.p1, m.p2]).limit(2);
+      (pr.data || []).forEach(function (p) { if (p.id === m.p1) a = p; if (p.id === m.p2) b = p; });
+    }
+    var cur = t.currency || "SLE";
+    posterState = {
+      d: {
+        game: (t.games && t.games.name) || "eFootball", name: t.name, format: t.format, round: m ? "Round " + m.round : "",
+        p1: a ? a.username : "", p2: b ? b.username : "", e1: a && a.elo, e2: b && b.elo,
+        when: dateOnly(t.start_at), prize: Number(t.prize_pool) ? Number(t.prize_pool).toLocaleString() + " " + cur : "Glory",
+        fee: Number(t.entry_fee) ? Number(t.entry_fee).toLocaleString() + " " + cur : "FREE", url: location.origin + location.pathname + "#/t/" + tid
+      }, theme: "green"
+    };
+    var ov = document.createElement("div"); ov.className = "p9ov";
+    ov.innerHTML = '<div class="p9box" role="dialog" aria-label="Poster"><button class="p9x" aria-label="Close">×</button><h3>Your poster is ready</h3><canvas id="p9c"></canvas>' +
+      '<div class="a9chips" id="p9th">' + Object.keys(THEMES).map(function (k) { return '<button data-k="' + k + '"' + (k === "green" ? ' class="on"' : "") + '>' + THEMES[k].name + '</button>'; }).join("") + '</div>' +
+      '<div class="p9btns"><button class="btn wide" id="p9dl">Download picture</button><button class="btn alt wide" id="p9sh">Share</button></div></div>';
+    document.body.appendChild(ov);
+    var cv = ov.querySelector("#p9c"), redraw = function () { drawPoster(cv, posterState.d, THEMES[posterState.theme]); };
+    redraw();
+    var close = function () { ov.remove(); };
+    ov.addEventListener("click", function (e) { if (e.target === ov || e.target.closest(".p9x")) close(); var k = e.target.closest("#p9th button"); if (k) { posterState.theme = k.dataset.k; ov.querySelectorAll("#p9th button").forEach(function (x) { x.classList.toggle("on", x === k); }); redraw(); } });
+    var fname = "gameboi-" + (posterState.d.p1 ? posterState.d.p1 + "-vs-" + posterState.d.p2 : posterState.d.name).replace(/[^A-Za-z0-9]+/g, "-").toLowerCase() + ".png";
+    ov.querySelector("#p9dl").onclick = function () { cv.toBlob(function (bl) { var u = URL.createObjectURL(bl), l = document.createElement("a"); l.href = u; l.download = fname; l.click(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000); toast("Saved"); }, "image/png"); };
+    ov.querySelector("#p9sh").onclick = function () {
+      cv.toBlob(function (bl) {
+        var f = new File([bl], fname, { type: "image/png" });
+        if (navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f], title: posterState.d.name, text: posterState.d.name + " on GAME BOI" }).catch(function () { });
+        else if (navigator.share) navigator.share({ title: posterState.d.name, url: posterState.d.url }).catch(function () { });
+        else { navigator.clipboard && navigator.clipboard.writeText(posterState.d.url); toast("Link copied. Use Download to save the picture."); }
+      }, "image/png");
+    };
+  }
+
+  /* Add poster buttons on the fixtures page, and a tournament poster on the tournament page */
+  var oM = views["/m"];
+  views["/m"] = async function (id) {
+    var h = await oM(id);
+    var r = await sb.from("matches").select("id,round,p1,p2").eq("tournament_id", id).order("seq");
+    var by = {}; (r.data || []).forEach(function (m) { (by[m.round] = by[m.round] || []).push(m); });
+    var flat = Object.keys(by).map(Number).sort(function (x, y) { return x - y; }).flatMap(function (k) { return by[k]; });
+    var box = document.createElement("div"); box.innerHTML = h;
+    box.querySelectorAll(".match").forEach(function (c, i) {
+      var m = flat[i]; if (m && m.p2) c.insertAdjacentHTML("beforeend", '<button class="btn sm alt" data-a9="poster" data-mid="' + m.id + '">🎨 Poster</button>');
+    });
+    var h1 = box.querySelector("h1");
+    if (h1) h1.insertAdjacentHTML("afterend", '<p><button class="btn sm" data-a9="poster" data-tid="' + E(id) + '">🎨 Make tournament poster</button></p>');
+    return box.innerHTML;
+  };
+  var oT = views["/t"];
+  views["/t"] = async function (id) {
+    var h = await oT(id);
+    var box = document.createElement("div"); box.innerHTML = h;
+    var h1 = box.querySelector("h1");
+    if (h1 && !box.querySelector('[data-a9="poster"]')) h1.insertAdjacentHTML("afterend", '<p><button class="btn sm alt" data-a9="poster" data-tid="' + E(id) + '">🎨 Make poster</button></p>');
+    return box.innerHTML;
+  };
+  if (typeof route === "function") route();
+})();
