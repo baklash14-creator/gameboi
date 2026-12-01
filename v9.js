@@ -65,14 +65,42 @@
     c.fillStyle = "rgba(255,255,255,.55)"; c.font = "26px Arial, sans-serif"; c.fillText("Join free: " + d.url.replace(/^https?:\/\//, ""), W / 2, H - 55);
   }
 
+  /* Football pitch background (mowed stripes, white markings) and a ball */
+  function drawPitch(c, W, H) {
+    for (var y = 0, k = 0; y < H; y += 90, k++) { c.fillStyle = k % 2 ? "#228b34" : "#1b7a2b"; c.fillRect(0, y, W, 90); }
+    c.save(); c.strokeStyle = "rgba(255,255,255,.75)"; c.lineWidth = 6;
+    c.strokeRect(40, 40, W - 80, H - 80);
+    c.beginPath(); c.moveTo(40, H / 2); c.lineTo(W - 40, H / 2); c.stroke();
+    c.beginPath(); c.arc(W / 2, H / 2, 160, 0, 7); c.stroke();
+    c.fillStyle = "rgba(255,255,255,.55)"; c.beginPath(); c.arc(W / 2, H / 2, 10, 0, 7); c.fill();
+    c.strokeRect(W / 2 - 280, 40, 560, 200); c.strokeRect(W / 2 - 130, 40, 260, 80);
+    c.strokeRect(W / 2 - 280, H - 240, 560, 200); c.strokeRect(W / 2 - 130, H - 120, 260, 80);
+    c.restore();
+    var g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "rgba(2,10,5,.5)"); g.addColorStop(.5, "rgba(2,10,5,.22)"); g.addColorStop(1, "rgba(2,10,5,.6)");
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+  }
+  function drawBall(c, x, y, R) {
+    c.save();
+    c.fillStyle = "rgba(0,0,0,.35)"; c.beginPath(); c.ellipse(x + R * .15, y + R * 1.02, R * .95, R * .22, 0, 0, 7); c.fill();
+    var g = c.createRadialGradient(x - R * .3, y - R * .35, R * .1, x, y, R); g.addColorStop(0, "#fff"); g.addColorStop(1, "#cfd6dc");
+    c.fillStyle = g; c.beginPath(); c.arc(x, y, R, 0, 7); c.fill();
+    c.beginPath(); c.arc(x, y, R, 0, 7); c.clip();
+    c.fillStyle = "#111"; c.strokeStyle = "#111"; c.lineWidth = R * .035;
+    var pent = function (cx, cy, r, rot) { c.beginPath(); for (var i = 0; i < 5; i++) { var a = rot + i * 2 * Math.PI / 5; c.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a)); } c.closePath(); c.fill(); };
+    pent(x, y, R * .3, -Math.PI / 2);
+    for (var i = 0; i < 5; i++) {
+      var a = -Math.PI / 2 + i * 2 * Math.PI / 5;
+      c.beginPath(); c.moveTo(x + R * .3 * Math.cos(a), y + R * .3 * Math.sin(a)); c.lineTo(x + R * .62 * Math.cos(a), y + R * .62 * Math.sin(a)); c.stroke();
+      pent(x + R * .98 * Math.cos(a), y + R * .98 * Math.sin(a), R * .34, a + Math.PI);
+    }
+    c.restore();
+    c.strokeStyle = "rgba(0,0,0,.35)"; c.lineWidth = 3; c.beginPath(); c.arc(x, y, R, 0, 7); c.stroke();
+  }
+
   function drawPoster(cv, d, th) {
     if (d.kind === "potw") return drawPotw(cv, d, th);
     var W = 1080, H = 1350, c = cv.getContext("2d"); cv.width = W; cv.height = H;
-    c.fillStyle = th.bg; c.fillRect(0, 0, W, H);
-    var g = c.createRadialGradient(W / 2, 520, 40, W / 2, 520, 820); g.addColorStop(0, th.b); g.addColorStop(1, th.bg); c.fillStyle = g; c.fillRect(0, 0, W, H);
-    c.save(); c.globalAlpha = 0.07; c.strokeStyle = th.a; c.lineWidth = 2;
-    for (var i = -H; i < W; i += 54) { c.beginPath(); c.moveTo(i, H); c.lineTo(i + H, 0); c.stroke(); }
-    c.restore();
+    drawPitch(c, W, H);
     c.fillStyle = th.a; c.fillRect(0, 0, W, 16); c.fillRect(0, H - 16, W, 16);
     c.textAlign = "center"; c.textBaseline = "alphabetic";
     c.fillStyle = th.a; fit(c, "GAME BOI", 900, 64, ""); c.fillText("GAME BOI", W / 2 + 40, 110);
@@ -82,7 +110,7 @@
     c.fillStyle = th.a; c.font = "bold 40px Arial, sans-serif"; c.fillText(d.round ? d.round.toUpperCase() : (d.format || "").toUpperCase(), W / 2, 360);
     // players
     var box = function (x, y, name, sub, img) {
-      c.fillStyle = "rgba(255,255,255,.06)"; c.strokeStyle = th.a; c.lineWidth = 4;
+      c.fillStyle = "rgba(4,10,8,.6)"; c.strokeStyle = th.a; c.lineWidth = 4;
       c.beginPath(); c.roundRect ? c.roundRect(x, y, 430, 300, 28) : c.rect(x, y, 430, 300); c.fill(); c.stroke();
       c.fillStyle = th.a; c.beginPath(); c.arc(x + 215, y + 90, 58, 0, 7); c.fill();
       if (img) {
@@ -108,14 +136,15 @@
     var rows = [["WHEN", d.when], ["GAME", d.game]];
     rows.forEach(function (r, i) {
       var y = y0 + 60 + i * 120;
-      c.fillStyle = "rgba(255,255,255,.06)"; c.fillRect(90, y, 900, 90);
+      c.fillStyle = "rgba(4,10,8,.6)"; c.fillRect(90, y, 900, 90);
       c.fillStyle = th.a; c.fillRect(90, y, 10, 90);
       c.textAlign = "left"; c.fillStyle = "rgba(255,255,255,.6)"; c.font = "bold 26px Arial, sans-serif"; c.fillText(r[0], 130, y + 56);
       c.textAlign = "right"; c.fillStyle = "#fff"; fit(c, r[1], 620, 44, ""); c.fillText(r[1], 960, y + 62);
     });
     c.textAlign = "center";
-    c.fillStyle = th.a; c.font = "bold 40px Arial, sans-serif"; c.fillText("PLAY. COMPETE. WIN.", W / 2, H - 100);
-    c.fillStyle = "rgba(255,255,255,.55)"; c.font = "26px Arial, sans-serif"; c.fillText("Join free: " + d.url.replace(/^https?:\/\//, ""), W / 2, H - 55);
+    drawBall(c, 930, 1195, 78);
+    c.fillStyle = th.a; c.font = "bold 40px Arial, sans-serif"; c.fillText("PLAY. COMPETE. WIN.", W / 2 - 60, H - 100);
+    c.fillStyle = "rgba(255,255,255,.75)"; c.font = "26px Arial, sans-serif"; c.fillText("Join free: " + d.url.replace(/^https?:\/\//, ""), W / 2 - 60, H - 55);
   }
 
   function loadImg(u) { return new Promise(function (ok) { if (!u) return ok(null); var im = new Image(); im.crossOrigin = "anonymous"; im.onload = function () { ok(im); }; im.onerror = function () { ok(null); }; setTimeout(function () { ok(null); }, 6000); im.src = u; }); }
