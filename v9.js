@@ -35,21 +35,28 @@
     c.restore();
     c.fillStyle = th.a; c.fillRect(0, 0, W, 16); c.fillRect(0, H - 16, W, 16);
     c.textAlign = "center"; c.textBaseline = "alphabetic";
-    c.fillStyle = th.a; fit(c, "GAME BOI", 900, 64, ""); c.fillText("GAME BOI", W / 2, 110);
+    c.fillStyle = th.a; fit(c, "GAME BOI", 900, 64, ""); c.fillText("GAME BOI", W / 2 + 40, 110);
+    c.save(); c.translate(W / 2 - 205, 52); c.scale(1.1, 1.1); c.fillStyle = th.a; c.fill(new Path2D("M32 3l25 14v30L32 61 7 47V17z")); c.fillStyle = th.bg; c.fill(new Path2D("M32 8l20.5 11.5v25L32 56 11.5 44.5v-25z")); c.translate(12.2, 9.4); c.scale(0.62, 0.62); c.fillStyle = th.a; c.fill(new Path2D("M14 26h36a8 8 0 0 1 8 9l-2 9a5 5 0 0 1-9 1l-3-5H20l-3 5a5 5 0 0 1-9-1l-2-9a8 8 0 0 1 8-9z"), "nonzero"); c.restore();
     c.fillStyle = "rgba(255,255,255,.7)"; c.font = "30px Arial, sans-serif"; c.fillText(d.game.toUpperCase(), W / 2, 160);
     c.fillStyle = "#fff"; fit(c, d.round ? "MATCH DAY" : "TOURNAMENT", 900, 110, ""); c.fillText(d.round ? "MATCH DAY" : "TOURNAMENT", W / 2, 300);
     c.fillStyle = th.a; c.font = "bold 40px Arial, sans-serif"; c.fillText(d.round ? d.round.toUpperCase() : (d.format || "").toUpperCase(), W / 2, 360);
     // players
-    var box = function (x, y, name, sub) {
+    var box = function (x, y, name, sub, img) {
       c.fillStyle = "rgba(255,255,255,.06)"; c.strokeStyle = th.a; c.lineWidth = 4;
       c.beginPath(); c.roundRect ? c.roundRect(x, y, 430, 300, 28) : c.rect(x, y, 430, 300); c.fill(); c.stroke();
-      c.fillStyle = th.a; c.beginPath(); c.arc(x + 215, y + 90, 52, 0, 7); c.fill();
-      c.fillStyle = th.bg; c.font = "bold 62px Arial, sans-serif"; c.fillText((name || "?").charAt(0).toUpperCase(), x + 215, y + 112);
+      c.fillStyle = th.a; c.beginPath(); c.arc(x + 215, y + 90, 58, 0, 7); c.fill();
+      if (img) {
+        c.save(); c.beginPath(); c.arc(x + 215, y + 90, 52, 0, 7); c.clip();
+        var k = Math.max(104 / img.width, 104 / img.height), w = img.width * k, hh = img.height * k;
+        c.drawImage(img, x + 215 - w / 2, y + 90 - hh / 2, w, hh); c.restore();
+      } else {
+        c.fillStyle = th.bg; c.font = "bold 62px Arial, sans-serif"; c.fillText((name || "?").charAt(0).toUpperCase(), x + 215, y + 112);
+      }
       c.fillStyle = "#fff"; fit(c, name.toUpperCase(), 380, 56, ""); c.fillText(name.toUpperCase(), x + 215, y + 215);
       c.fillStyle = "rgba(255,255,255,.65)"; c.font = "28px Arial, sans-serif"; c.fillText(sub, x + 215, y + 262);
     };
     if (d.p1) {
-      box(50, 430, d.p1, d.e1 ? "Rating " + d.e1 : ""); box(600, 430, d.p2, d.e2 ? "Rating " + d.e2 : "");
+      box(50, 430, d.p1, d.e1 ? "Rating " + d.e1 : "", d.i1); box(600, 430, d.p2, d.e2 ? "Rating " + d.e2 : "", d.i2);
       c.fillStyle = th.a; c.beginPath(); c.arc(W / 2, 580, 62, 0, 7); c.fill();
       c.fillStyle = th.bg; c.font = "64px Impact, 'Arial Black', sans-serif"; c.fillText("VS", W / 2, 604);
     } else {
@@ -80,14 +87,16 @@
     var tr = await sb.from("tournaments").select("name,format,start_at,entry_fee,prize_pool,currency,games(name)").eq("id", tid).single(); t = tr.data;
     if (!t) { toast("Could not load this tournament."); return; }
     if (m && m.p1 && m.p2) {
-      var pr = await sb.from("profiles").select("id,username,elo").in("id", [m.p1, m.p2]).limit(2);
+      var pr = await sb.from("profiles").select("id,username,elo,avatar_url").in("id", [m.p1, m.p2]).limit(2);
       (pr.data || []).forEach(function (p) { if (p.id === m.p1) a = p; if (p.id === m.p2) b = p; });
     }
+    var loadImg = function (u) { return new Promise(function (ok) { if (!u) return ok(null); var im = new Image(); im.crossOrigin = "anonymous"; im.onload = function () { ok(im); }; im.onerror = function () { ok(null); }; setTimeout(function () { ok(null); }, 6000); im.src = u; }); };
+    var imgs = await Promise.all([loadImg(a && a.avatar_url), loadImg(b && b.avatar_url)]);
     var cur = t.currency || "SLE";
     posterState = {
       d: {
         game: (t.games && t.games.name) || "eFootball", name: t.name, format: t.format, round: m ? "Round " + m.round : "",
-        p1: a ? a.username : "", p2: b ? b.username : "", e1: a && a.elo, e2: b && b.elo,
+        p1: a ? a.username : "", p2: b ? b.username : "", e1: a && a.elo, e2: b && b.elo, i1: imgs[0], i2: imgs[1],
         when: dateOnly(t.start_at), prize: Number(t.prize_pool) ? Number(t.prize_pool).toLocaleString() + " " + cur : "Glory",
         fee: Number(t.entry_fee) ? Number(t.entry_fee).toLocaleString() + " " + cur : "FREE", url: location.origin + location.pathname + "#/t/" + tid
       }, theme: "green"
