@@ -54,3 +54,11 @@
 .ms-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .ms-grid a{display:flex;flex-direction:column;gap:2px;text-decoration:none;color:#fff;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:12px}
 .ms-grid a span{font-size:24px}.ms-grid a small{opacity:.65;font-size:12px}.ms-grid a:active{border-color:#39ff14}
+.pw-card{display:flex;gap:14px;align-items:center;margin:14px 0;padding:16px;border-radius:20px;background:linear-gradient(135deg,#3a2a05,#0b1224 70%);border:1px solid #fbbf24aa;box-shadow:0 0 24px #fbbf2422}
+.pw-crown{font-size:44px;line-height:1;filter:drop-shadow(0 0 10px #fbbf24)}
+.pw-main{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}
+.pw-main small{letter-spacing:2px;color:#fbbf24;font-weight:800;font-size:12px}
+.pw-name{font-size:26px;font-weight:900;color:#fff;text-decoration:none;overflow-wrap:anywhere}
+.pw-stats{display:flex;gap:14px;flex-wrap:wrap}.pw-stats span{display:flex;flex-direction:column;font-size:12px;opacity:.85}.pw-stats b{font-size:20px;color:#fbbf24}
+.pw-next{margin:0;font-size:13px;opacity:.8}.pw-next a{color:#fff}
+.pw-main .btn{align-self:flex-start}.empty-pw{border-style:dashed}.empty-pw p{margin:4px 0 0}
