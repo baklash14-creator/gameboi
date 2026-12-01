@@ -14,7 +14,7 @@
   var gd = function (r) { var d = r.goals_for - r.goals_against; return (d > 0 ? "+" : "") + d; };
   function card(rows, compact) {
     if (rows === null) return "";
-    if (!rows.length) return '<div class="pw-card empty-pw"><span class="pw-crown">👑</span><div><b>Player of the Week</b><p class="muted">No winner yet. Play at least 2 confirmed matches this week to take the crown.</p></div></div>';
+    if (!rows.length) return '<div class="pw-card empty-pw"><span class="pw-crown">👑</span><div><b>Player of the Week</b><p class="muted">No winner yet. Win a confirmed match this week to take the crown.</p></div></div>';
     var w = rows[0], others = rows.slice(1, 3);
     var txt = w.username + " is Player of the Week on GAME BOI with " + w.wins + " win" + (w.wins === 1 ? "" : "s") + "! Can you beat that? " + location.origin + location.pathname;
     return '<div class="pw-card' + (compact ? " compact" : "") + '"><span class="pw-crown" aria-hidden="true">👑</span><div class="pw-main">' +
