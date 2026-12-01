@@ -21,8 +21,11 @@
       '<small>PLAYER OF THE WEEK</small><a class="pw-name" href="#/p/' + E(w.user_id) + '">' + E(w.username) + '</a>' +
       '<div class="pw-stats"><span><b>' + w.wins + '</b>Wins</span><span><b>' + w.draws + '</b>Draws</span><span><b>' + w.losses + '</b>Losses</span><span><b>' + gd(w) + '</b>Goal diff</span></div>' +
       (others.length ? '<p class="pw-next">Chasing: ' + others.map(function (o, i) { return '<a href="#/p/' + E(o.user_id) + '">' + (i + 2) + '. ' + E(o.username) + ' (' + o.points + ' pts)</a>'; }).join(" · ") + '</p>' : "") +
-      '<a class="btn sm alt" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(txt) + '">💬 Share</a></div></div>';
+      '<button class="btn sm" data-potw-poster>🎨 Make poster</button> <a class="btn sm alt" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(txt) + '">💬 Share</a></div></div>';
   }
+  document.addEventListener("click", function (e) {
+    if (e.target.closest("[data-potw-poster]") && cache.rows && cache.rows[0] && window.GBpotwPoster) window.GBpotwPoster(cache.rows[0]);
+  });
   var oH = views["/"];
   views["/"] = async function () {
     var out = await Promise.all([oH.apply(this, arguments), load()]), h = out[0], c = card(out[1], false);

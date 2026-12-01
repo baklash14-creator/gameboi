@@ -26,7 +26,47 @@
     var s = size;
     do { ctx.font = weight + " " + s + "px Impact, 'Arial Black', Arial, sans-serif"; s -= 4; } while (ctx.measureText(text).width > maxW && s > 28);
   }
+  function drawPotw(cv, d, th) {
+    var W = 1080, H = 1350, c = cv.getContext("2d"); cv.width = W; cv.height = H;
+    c.fillStyle = th.bg; c.fillRect(0, 0, W, H);
+    var g = c.createRadialGradient(W / 2, 640, 40, W / 2, 640, 860); g.addColorStop(0, th.b); g.addColorStop(1, th.bg); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    c.save(); c.globalAlpha = 0.07; c.strokeStyle = th.a; c.lineWidth = 2;
+    for (var i = -H; i < W; i += 54) { c.beginPath(); c.moveTo(i, H); c.lineTo(i + H, 0); c.stroke(); }
+    c.restore();
+    c.fillStyle = th.a; c.fillRect(0, 0, W, 16); c.fillRect(0, H - 16, W, 16);
+    c.textAlign = "center"; c.textBaseline = "alphabetic";
+    c.fillStyle = th.a; fit(c, "GAME BOI", 900, 56, ""); c.fillText("GAME BOI", W / 2, 95);
+    c.fillStyle = "#fff"; fit(c, "PLAYER OF THE WEEK", 960, 104, ""); c.fillText("PLAYER OF THE WEEK", W / 2, 230);
+    c.fillStyle = "rgba(255,255,255,.7)"; c.font = "32px Arial, sans-serif"; c.fillText(d.range, W / 2, 285);
+    // crown
+    c.save(); c.translate(W / 2, 330); c.fillStyle = th.a; c.beginPath();
+    c.moveTo(-70, 70); c.lineTo(-85, 0); c.lineTo(-35, 35); c.lineTo(0, -25); c.lineTo(35, 35); c.lineTo(85, 0); c.lineTo(70, 70); c.closePath(); c.fill(); c.restore();
+    // avatar
+    var cx = W / 2, cy = 640, R = 190;
+    c.fillStyle = th.a; c.beginPath(); c.arc(cx, cy, R + 14, 0, 7); c.fill();
+    if (d.img) {
+      c.save(); c.beginPath(); c.arc(cx, cy, R, 0, 7); c.clip();
+      var k = Math.max(2 * R / d.img.width, 2 * R / d.img.height), w = d.img.width * k, h = d.img.height * k;
+      c.drawImage(d.img, cx - w / 2, cy - h / 2, w, h); c.restore();
+    } else {
+      c.fillStyle = th.b; c.beginPath(); c.arc(cx, cy, R, 0, 7); c.fill();
+      c.fillStyle = th.a; c.font = "bold 220px Arial, sans-serif"; c.fillText((d.player || "?").charAt(0).toUpperCase(), cx, cy + 75);
+    }
+    c.fillStyle = "#fff"; fit(c, d.player.toUpperCase(), 940, 120, ""); c.fillText(d.player.toUpperCase(), W / 2, 960);
+    var st = [[d.wins, "WINS"], [d.draws, "DRAWS"], [d.losses, "LOSSES"], [d.gd, "GOAL DIFF"]];
+    st.forEach(function (x, i) {
+      var bx = 60 + i * 240;
+      c.fillStyle = "rgba(255,255,255,.06)"; c.fillRect(bx, 1010, 220, 140);
+      c.fillStyle = th.a; c.fillRect(bx, 1010, 220, 8);
+      c.fillStyle = "#fff"; c.font = "bold 64px Arial, sans-serif"; c.fillText(String(x[0]), bx + 110, 1092);
+      c.fillStyle = "rgba(255,255,255,.65)"; c.font = "bold 22px Arial, sans-serif"; c.fillText(x[1], bx + 110, 1132);
+    });
+    c.fillStyle = th.a; c.font = "bold 40px Arial, sans-serif"; c.fillText("PLAY. COMPETE. WIN.", W / 2, H - 100);
+    c.fillStyle = "rgba(255,255,255,.55)"; c.font = "26px Arial, sans-serif"; c.fillText("Join free: " + d.url.replace(/^https?:\/\//, ""), W / 2, H - 55);
+  }
+
   function drawPoster(cv, d, th) {
+    if (d.kind === "potw") return drawPotw(cv, d, th);
     var W = 1080, H = 1350, c = cv.getContext("2d"); cv.width = W; cv.height = H;
     c.fillStyle = th.bg; c.fillRect(0, 0, W, H);
     var g = c.createRadialGradient(W / 2, 520, 40, W / 2, 520, 820); g.addColorStop(0, th.b); g.addColorStop(1, th.bg); c.fillStyle = g; c.fillRect(0, 0, W, H);
@@ -78,6 +118,8 @@
     c.fillStyle = "rgba(255,255,255,.55)"; c.font = "26px Arial, sans-serif"; c.fillText("Join free: " + d.url.replace(/^https?:\/\//, ""), W / 2, H - 55);
   }
 
+  function loadImg(u) { return new Promise(function (ok) { if (!u) return ok(null); var im = new Image(); im.crossOrigin = "anonymous"; im.onload = function () { ok(im); }; im.onerror = function () { ok(null); }; setTimeout(function () { ok(null); }, 6000); im.src = u; }); }
+
   async function openPoster(mid, tid) {
     toast("Making your poster…");
     var m = null, t = null, a = null, b = null;
@@ -90,7 +132,6 @@
       var pr = await sb.from("profiles").select("id,username,elo,avatar_url").in("id", [m.p1, m.p2]).limit(2);
       (pr.data || []).forEach(function (p) { if (p.id === m.p1) a = p; if (p.id === m.p2) b = p; });
     }
-    var loadImg = function (u) { return new Promise(function (ok) { if (!u) return ok(null); var im = new Image(); im.crossOrigin = "anonymous"; im.onload = function () { ok(im); }; im.onerror = function () { ok(null); }; setTimeout(function () { ok(null); }, 6000); im.src = u; }); };
     var imgs = await Promise.all([loadImg(a && a.avatar_url), loadImg(b && b.avatar_url)]);
     var cur = t.currency || "SLE";
     posterState = {
@@ -101,6 +142,10 @@
         fee: Number(t.entry_fee) ? Number(t.entry_fee).toLocaleString() + " " + cur : "FREE", url: location.origin + location.pathname + "#/t/" + tid
       }, theme: "green"
     };
+    showPoster();
+  }
+
+  function showPoster() {
     var ov = document.createElement("div"); ov.className = "p9ov";
     ov.innerHTML = '<div class="p9box" role="dialog" aria-label="Poster"><button class="p9x" aria-label="Close">×</button><h3>Your poster is ready</h3><canvas id="p9c"></canvas>' +
       '<div class="a9chips" id="p9th">' + Object.keys(THEMES).map(function (k) { return '<button data-k="' + k + '"' + (k === "green" ? ' class="on"' : "") + '>' + THEMES[k].name + '</button>'; }).join("") + '</div>' +
@@ -122,6 +167,17 @@
       }, "image/png");
     };
   }
+
+  window.GBpotwPoster = async function (row) {
+    toast("Making your poster…");
+    var pr = await sb.from("profiles").select("avatar_url").eq("id", row.user_id).maybeSingle();
+    var img = await loadImg(pr.data && pr.data.avatar_url);
+    var end = new Date(), start = new Date(Date.now() - 6 * 864e5), f = function (d) { return d.toLocaleDateString([], { day: "numeric", month: "short" }); };
+    var gd = row.goals_for - row.goals_against;
+    posterState = { theme: "green", d: { kind: "potw", name: "Player of the Week " + row.username, player: row.username, img: img, wins: row.wins, draws: row.draws, losses: row.losses,
+      gd: (gd > 0 ? "+" : "") + gd, range: f(start) + " - " + f(end) + " " + end.getFullYear(), url: location.origin + location.pathname } };
+    showPoster();
+  };
 
   /* Add poster buttons on the fixtures page, and a tournament poster on the tournament page */
   var oM = views["/m"];
