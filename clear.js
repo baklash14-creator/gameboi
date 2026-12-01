@@ -103,3 +103,33 @@
   window.addEventListener("hashchange", closeSheet);
   bnav();
 })();
+
+/* ---------- Knockout plan shown to the host before fixtures are generated ---------- */
+(function () {
+  "use strict";
+  if (typeof views === "undefined" || typeof sb === "undefined" || !sb) return;
+  var oM = views["/m"]; if (!oM) return;
+  views["/m"] = async function (id) {
+    var h = await oM.apply(this, arguments);
+    if (h.indexOf('data-act="gen"') < 0) return h;
+    try {
+      var r = await Promise.all([
+        sb.from("participants").select("*", { count: "exact", head: true }).eq("tournament_id", id).eq("status", "registered"),
+        sb.from("tournaments").select("format").eq("id", id).maybeSingle()]);
+      var n = r[0].count || 0, f = r[1].data && r[1].data.format;
+      if (n < 2) return h.replace('<button class="btn" data-act="gen"', '<p class="cl-plan"><b>You need at least 2 players</b> before you can make fixtures. You have ' + n + '.</p><button class="btn" data-act="gen"');
+      var txt;
+      if (f === "league") txt = "<b>" + n + " players, league.</b> Everyone plays everyone once (" + (n * (n - 1) / 2) + " matches). The player with the most points wins.";
+      else {
+        var sz = 1, rounds = 0; while (sz < n) { sz *= 2; rounds++; }
+        var byes = sz - n, play = n - sz / 2;
+        txt = "<b>" + n + " players, knockout.</b> " + (byes === 0
+          ? "A perfect bracket: everyone plays in round 1. " + rounds + " round" + (rounds === 1 ? "" : "s") + " in total."
+          : "The bracket has " + sz + " places, so " + (play === 1 ? "1 match is" : play + " matches are") + " played in round 1 and the " + byes + " best-rated player" + (byes === 1 ? " gets a" : "s get a") + " free pass (BYE) straight to round 2. " + rounds + " rounds in total.") +
+          (n > 2 ? " Players are placed by rating, so the strongest cannot meet until late." : "");
+      }
+      return h.replace('<button class="btn" data-act="gen"', '<p class="cl-plan">' + txt + '</p><button class="btn" data-act="gen"');
+    } catch (e) { return h; }
+  };
+  if (typeof route === "function") route();
+})();
