@@ -34,3 +34,11 @@
 .px-plist{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .px-pl{display:flex;align-items:center;gap:12px;text-decoration:none;color:#fff}
 .px-pl b{flex:1}.px-rk{color:#39ff14;font-weight:800;min-width:44px}
+.cl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:8px 0 24px}
+.cl-card{display:flex;flex-direction:column;gap:6px;text-decoration:none;color:#fff;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:14px}
+.cl-card b{font-size:16px}.cl-card small{opacity:.72;font-size:13px;line-height:1.35}.cl-ico{font-size:26px}
+.cl-card:hover,.cl-card:focus-visible{border-color:#39ff14}.cl-card.out{border-color:rgba(255,61,87,.4)}
+.cl-steps{display:flex;flex-direction:column;gap:8px;background:rgba(57,255,20,.07);border:1px solid rgba(57,255,20,.3);border-radius:14px;padding:12px 14px;margin:10px 0}
+.cl-steps span{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.4}
+.cl-steps i{flex:none;font-style:normal;background:#39ff14;color:#05070d;border-radius:50%;width:22px;height:22px;display:grid;place-items:center;font-weight:800;font-size:13px}
+.cl-steps u{text-decoration:none;font-weight:800;color:#39ff14}
