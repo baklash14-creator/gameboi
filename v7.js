@@ -7,7 +7,8 @@
   const BADGE = {
     first_win: ["🎯", "First win"], ten_matches: ["🎮", "10 matches"], champion: ["🏆", "Champion"],
     streak_3: ["🔥", "3-day streak"], streak_7: ["⚡", "7-day streak"], streak_30: ["💎", "30-day streak"],
-    clan_founder: ["🛡️", "Clan founder"], clan_member: ["🤝", "Clan member"]
+    clan_founder: ["🛡️", "Clan founder"], clan_member: ["🤝", "Clan member"],
+    five_wins: ["⭐", "5 wins"], win_streak_3: ["🚀", "3 wins in a row"], mission_master: ["🎖️", "Mission master"]
   };
   const badgeHtml = list => list && list.length
     ? `<div class="badges v7b">${list.map(b => { const x = BADGE[b.code] || ["⭐", b.code]; return `<span title="Earned ${esc(new Date(b.earned_at).toLocaleDateString())}">${x[0]} ${esc(x[1])}</span>`; }).join("")}</div>`

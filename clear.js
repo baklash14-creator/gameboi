@@ -9,6 +9,7 @@
   var GUIDE = [
     ["#/wallet", "💰", "My Wallet", "Money you keep inside Game Boi. Add money from Orange Money or Afrimoney, join tournaments in one tap, or cash out."],
     ["#/earnings", "🏆", "My Earnings", "Prizes you won, what you spent on entries, and what you cashed out."],
+    ["#/missions", "🎯", "Missions", "Daily and weekly goals. Finish them to earn XP and level up."],
     ["#/payments", "🧾", "Payment History", "The entry fees you paid and whether each one went through. You can ask for a refund here."],
     ["#/notifications", "🔔", "Notifications", "Messages about your matches, payments and tournaments."],
     ["#/saved", "⭐", "Saved Accounts", "Marketplace accounts you saved to look at later."],
@@ -67,9 +68,9 @@
   "use strict";
   if (typeof bnav !== "function" || typeof TABI === "undefined") return;
   TABI["#/more"] = "M5 5h4v4H5zM15 5h4v4h-4zM5 15h4v4H5zM15 15h4v4h-4z";
-  var MORE_KEYS = ["#/clans", "#/clan", "#/leaderboard", "#/players", "#/invite", "#/how", "#/wallet", "#/earnings", "#/info"];
+  var MORE_KEYS = ["#/missions", "#/clans", "#/clan", "#/leaderboard", "#/players", "#/invite", "#/how", "#/wallet", "#/earnings", "#/info"];
   var GROUPS = [
-    ["Compete", [["#/leaderboard", "📊", "Rankings", "Top players"], ["#/clans", "👥", "Clans", "Team up"], ["#/players", "🔎", "Find players", "Search anyone"], ["#/invite", "📣", "Invite friends", "Share Game Boi"]]],
+    ["Compete", [["#/leaderboard", "📊", "Rankings", "Top players"], ["#/clans", "👥", "Clans", "Team up"], ["#/players", "🔎", "Find players", "Search anyone"], ["#/missions", "🎯", "Missions", "Earn XP & levels"], ["#/invite", "📣", "Invite friends", "Share Game Boi"]]],
     ["Money", [["#/wallet", "💰", "My Wallet", "Add or cash out"], ["#/earnings", "🏆", "My Earnings", "Prizes won"], ["#/payments", "🧾", "Payments", "Entry fees"]]],
     ["Help & account", [["#/how", "❓", "How it works", "Start here"], ["#/notifications", "🔔", "Alerts", "Your updates"], ["#/saved", "⭐", "Saved", "Accounts you liked"], ["#/me", "🙂", "My account", "Profile & menu"]]]
   ];

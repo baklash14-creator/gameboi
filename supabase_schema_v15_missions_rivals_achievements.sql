@@ -1,0 +1,3 @@
+-- GAME BOI v15: missions (XP), rival head-to-head, rematch challenges, more achievement badges.
+-- This script was already applied to the live database; keep it for new installs. Rewards are XP, never money.
+-- See the Supabase migrations "badges_more_codes", "missions_rivals_achievements" and "fix_challenge_player_ambiguity".
