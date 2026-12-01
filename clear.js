@@ -53,6 +53,53 @@
   /* Nav: say what Host does */
   var tips = { "#/host": "Create your own tournament", "#/market": "Buy or sell eFootball accounts", "#/leaderboard": "Top players by rating", "#/me": "Wallet, payments and your profile" };
   function tipNav() { document.querySelectorAll("#nav a, #bnav a").forEach(function (a) { var t = tips[a.getAttribute("href")]; if (t && !a.title) a.title = t; }); }
-  new MutationObserver(tipNav).observe(document.body, { childList: true, subtree: true }); tipNav();
+  function addInvite() {
+    var n = document.getElementById("nav"); if (!n || typeof user === "undefined" || !user || n.querySelector('a[href="#/invite"]')) return;
+    var how = n.querySelector('a[href="#/how"]'); if (!how) return;
+    var a = document.createElement("a"); a.href = "#/invite"; a.innerHTML = (typeof tabIco === "function" ? tabIco("#/clans") : "") + "<span>Invite friends</span>"; n.insertBefore(a, how);
+  }
+  new MutationObserver(function () { tipNav(); addInvite(); }).observe(document.body, { childList: true, subtree: true }); tipNav(); addInvite();
   if (typeof route === "function") route();
+})();
+
+/* ---------- Bottom bar with a "More" menu so every page is one tap away ---------- */
+(function () {
+  "use strict";
+  if (typeof bnav !== "function" || typeof TABI === "undefined") return;
+  TABI["#/more"] = "M5 5h4v4H5zM15 5h4v4h-4zM5 15h4v4H5zM15 15h4v4h-4z";
+  var MORE_KEYS = ["#/clans", "#/clan", "#/leaderboard", "#/players", "#/invite", "#/how", "#/wallet", "#/earnings", "#/info"];
+  var GROUPS = [
+    ["Compete", [["#/leaderboard", "📊", "Rankings", "Top players"], ["#/clans", "👥", "Clans", "Team up"], ["#/players", "🔎", "Find players", "Search anyone"], ["#/invite", "📣", "Invite friends", "Share Game Boi"]]],
+    ["Money", [["#/wallet", "💰", "My Wallet", "Add or cash out"], ["#/earnings", "🏆", "My Earnings", "Prizes won"], ["#/payments", "🧾", "Payments", "Entry fees"]]],
+    ["Help & account", [["#/how", "❓", "How it works", "Start here"], ["#/notifications", "🔔", "Alerts", "Your updates"], ["#/saved", "⭐", "Saved", "Accounts you liked"], ["#/me", "🙂", "My account", "Profile & menu"]]]
+  ];
+  window.bnav = function () {
+    var e = document.getElementById("bnav"); if (!e) return;
+    if (!user || recovering) { e.innerHTML = ""; return; }
+    var r = curTab(), inMore = MORE_KEYS.indexOf(r) > -1;
+    var T = [["#/", "Home"], ["#/tournaments", "Play"], ["#/host", "Host"], ["#/market", "Market"]];
+    e.innerHTML = T.map(function (x) { return '<a href="' + x[0] + '" class="' + (r === x[0] ? "on" : "") + '"' + (r === x[0] ? ' aria-current="page"' : "") + '>' + tabIco(x[0]) + '<span>' + x[1] + '</span></a>'; }).join("") +
+      '<button type="button" class="bn-more' + (inMore ? " on" : "") + '" data-more aria-haspopup="dialog">' + tabIco("#/more") + '<span>More</span></button>' +
+      '<a href="#/me" class="' + (r === "#/me" ? "on" : "") + '"' + (r === "#/me" ? ' aria-current="page"' : "") + '>' + tabIco("#/me") + '<span>Me</span></a>';
+  };
+  function closeSheet() { var s = document.getElementById("moreSheet"); if (s) s.remove(); }
+  function openSheet() {
+    closeSheet();
+    var groups = GROUPS.map(function (g) {
+      return '<h4>' + g[0] + '</h4><div class="ms-grid">' + g[1].map(function (i) { return '<a href="' + i[0] + '"><span aria-hidden="true">' + i[1] + '</span><b>' + i[2] + '</b><small>' + i[3] + '</small></a>'; }).join("") + '</div>';
+    }).join("");
+    if (typeof isAdmin !== "undefined" && (isAdmin || (typeof isStaff !== "undefined" && isStaff)))
+      groups += '<h4>Admin</h4><div class="ms-grid"><a href="#/admin"><span aria-hidden="true">🛡️</span><b>' + (isAdmin ? "Admin" : "Staff") + '</b><small>Manage the app</small></a></div>';
+    var s = document.createElement("div"); s.id = "moreSheet"; s.className = "ms-ov";
+    s.innerHTML = '<div class="ms-box" role="dialog" aria-label="More pages"><div class="ms-grab"></div><button class="ms-x" aria-label="Close">×</button><h3>Everything in Game Boi</h3>' + groups + '</div>';
+    document.body.appendChild(s);
+  }
+  document.addEventListener("click", function (e) {
+    if (e.target.closest("[data-more]")) { openSheet(); return; }
+    var s = document.getElementById("moreSheet");
+    if (s && (e.target === s || e.target.closest(".ms-x") || e.target.closest("#moreSheet a"))) closeSheet();
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeSheet(); });
+  window.addEventListener("hashchange", closeSheet);
+  bnav();
 })();

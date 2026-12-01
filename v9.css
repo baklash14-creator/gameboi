@@ -42,3 +42,15 @@
 .cl-steps span{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.4}
 .cl-steps i{flex:none;font-style:normal;background:#39ff14;color:#05070d;border-radius:50%;width:22px;height:22px;display:grid;place-items:center;font-weight:800;font-size:13px}
 .cl-steps u{text-decoration:none;font-weight:800;color:#39ff14}
+#bnav .bn-more{flex:1;display:grid;justify-items:center;gap:2px;font-size:11px;font-weight:600;color:var(--mut);background:none;border:0;padding:8px 0;min-height:52px;border-radius:16px;cursor:pointer;font-family:inherit}
+#bnav .bn-more svg{width:24px;height:24px}
+#bnav .bn-more.on{background:#39ff1426;color:#39ff14}
+.ms-ov{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:9998;display:flex;align-items:flex-end;justify-content:center}
+.ms-box{position:relative;width:100%;max-width:520px;max-height:85vh;overflow:auto;background:#0b1224;border:1px solid rgba(255,255,255,.14);border-bottom:0;border-radius:24px 24px 0 0;padding:10px 16px calc(24px + env(safe-area-inset-bottom));animation:msUp .22s ease}
+@keyframes msUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.ms-grab{width:44px;height:5px;border-radius:9px;background:rgba(255,255,255,.25);margin:4px auto 10px}
+.ms-x{position:absolute;top:8px;right:10px;background:none;border:0;color:#fff;font-size:30px;min-width:44px;min-height:44px;cursor:pointer}
+.ms-box h3{margin:6px 0 4px}.ms-box h4{margin:16px 0 8px;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:#39ff14}
+.ms-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.ms-grid a{display:flex;flex-direction:column;gap:2px;text-decoration:none;color:#fff;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:12px}
+.ms-grid a span{font-size:24px}.ms-grid a small{opacity:.65;font-size:12px}.ms-grid a:active{border-color:#39ff14}
