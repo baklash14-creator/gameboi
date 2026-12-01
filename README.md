@@ -101,3 +101,11 @@ Run `supabase_schema_v12_bans_reminders.sql` once in Supabase (after v11).
 - **Tournament pages**: live countdown, Share, and Add to calendar (.ics with a 1 hour alarm).
 - **My earnings** (`#/earnings`, private): prizes won and received, entries, refunds, cash-outs, wallet, win history.
 - **Settings on My account**: Dark/Light (a simple colour inversion, so a few screens may look imperfect) and English/Krio for the main buttons and menus. The Krio words are a short list in `v12.js`; please have a native speaker check them.
+
+## Upgrade v13: teams (name + logo), working tabs, league table
+Run `supabase_schema_v13_teams_table.sql` once in Supabase (after v12). It also creates the public `team-logos` storage bucket.
+
+- **Registering** (free, paid by mobile money, or from the wallet) first asks for a **team name** and a **team logo**. Each player has one team per tournament. Names are unique in a tournament (capitals and extra spaces are ignored) and one logo picture can only be used by one player. The logo is cropped square and shrunk on the phone before upload. A logo is fingerprinted in the browser to catch the same picture used twice, so a very determined person could still get around that check; the name rule is enforced fully by the database.
+- A player who pays by mobile money without a team (for example an older page) is never lost: they get a plain team named after their username and can change it with **Edit team** on the Teams tab (while registration is open).
+- **Tournament page tabs**: Overview, Teams, Table, Fixtures. They work with touch, mouse and the arrow keys, and remember the last tab.
+- **League table**: rank (gold, silver, bronze), logo and team name, P W D L, goals for and against, goal difference, points and recent form. Everyone registered is listed from the start. Only confirmed results count; ties are split by goal difference, then goals scored. The same table replaces the old standings on the Fixtures page.
