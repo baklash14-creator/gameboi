@@ -58,9 +58,9 @@
     var y0 = d.p1 ? 800 : 700;
     if (d.p1) { c.fillStyle = "#fff"; fit(c, d.name.toUpperCase(), 940, 64, ""); c.fillText(d.name.toUpperCase(), W / 2, y0); y0 += 40; }
     // info chips
-    var rows = [["WHEN", d.when], ["PRIZE POOL", d.prize], ["ENTRY", d.fee]];
+    var rows = [["WHEN", d.when], ["GAME", d.game]];
     rows.forEach(function (r, i) {
-      var y = y0 + 30 + i * 110;
+      var y = y0 + 60 + i * 120;
       c.fillStyle = "rgba(255,255,255,.06)"; c.fillRect(90, y, 900, 90);
       c.fillStyle = th.a; c.fillRect(90, y, 10, 90);
       c.textAlign = "left"; c.fillStyle = "rgba(255,255,255,.6)"; c.font = "bold 26px Arial, sans-serif"; c.fillText(r[0], 130, y + 56);
