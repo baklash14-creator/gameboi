@@ -25,3 +25,12 @@
 .p9x{position:absolute;top:8px;right:10px;background:none;border:0;color:#fff;font-size:30px;cursor:pointer;min-width:44px;min-height:44px}
 .p9btns{display:flex;gap:8px}.p9btns .btn{flex:1}
 .logo b{color:#39ff14}.logo svg{filter:drop-shadow(0 0 8px #39ff1488)}.auth-logo{width:84px}
+.px-add{display:inline-flex;cursor:pointer;margin:10px 0}
+.px-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.px-grid figure{margin:0;background:rgba(255,255,255,.05);border-radius:12px;overflow:hidden;border:1px solid rgba(255,255,255,.1)}
+.px-grid img{width:100%;height:120px;object-fit:cover;display:block}
+.px-grid figcaption{font-size:12px;padding:6px 8px;display:flex;justify-content:space-between;gap:6px}
+.px-del{background:none;border:0;color:#ff7b8c;cursor:pointer;font-size:12px}
+.px-plist{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.px-pl{display:flex;align-items:center;gap:12px;text-decoration:none;color:#fff}
+.px-pl b{flex:1}.px-rk{color:#39ff14;font-weight:800;min-width:44px}

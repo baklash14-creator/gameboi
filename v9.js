@@ -95,10 +95,11 @@
     var ov = document.createElement("div"); ov.className = "p9ov";
     ov.innerHTML = '<div class="p9box" role="dialog" aria-label="Poster"><button class="p9x" aria-label="Close">×</button><h3>Your poster is ready</h3><canvas id="p9c"></canvas>' +
       '<div class="a9chips" id="p9th">' + Object.keys(THEMES).map(function (k) { return '<button data-k="' + k + '"' + (k === "green" ? ' class="on"' : "") + '>' + THEMES[k].name + '</button>'; }).join("") + '</div>' +
-      '<div class="p9btns"><button class="btn wide" id="p9dl">Download picture</button><button class="btn alt wide" id="p9sh">Share</button></div></div>';
+      '<div class="p9btns"><button class="btn wide" id="p9dl">Download picture</button><button class="btn alt wide" id="p9sh">Share</button></div><a class="btn alt wide" id="p9wa" target="_blank" rel="noopener">💬 Send on WhatsApp</a></div>';
     document.body.appendChild(ov);
     var cv = ov.querySelector("#p9c"), redraw = function () { drawPoster(cv, posterState.d, THEMES[posterState.theme]); };
     redraw();
+    ov.querySelector("#p9wa").href = "https://wa.me/?text=" + encodeURIComponent((posterState.d.p1 ? posterState.d.p1 + " vs " + posterState.d.p2 + " - " : "") + posterState.d.name + " on GAME BOI. " + posterState.d.url);
     var close = function () { ov.remove(); };
     ov.addEventListener("click", function (e) { if (e.target === ov || e.target.closest(".p9x")) close(); var k = e.target.closest("#p9th button"); if (k) { posterState.theme = k.dataset.k; ov.querySelectorAll("#p9th button").forEach(function (x) { x.classList.toggle("on", x === k); }); redraw(); } });
     var fname = "gameboi-" + (posterState.d.p1 ? posterState.d.p1 + "-vs-" + posterState.d.p2 : posterState.d.name).replace(/[^A-Za-z0-9]+/g, "-").toLowerCase() + ".png";
