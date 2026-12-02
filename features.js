@@ -62,7 +62,7 @@
     let add = "";
     if (t.stream_url && /^https:\/\//i.test(t.stream_url)) add += `<a class="btn live" href="${esc(t.stream_url)}" target="_blank" rel="noopener noreferrer">▶ Watch live</a>`;
     add += `<button class="btn alt" data-invite="${esc(id)}">📣 Invite friends</button><a class="btn alt" href="#/m/${esc(id)}">Fixtures</a>`;
-    if (user && t.host_id === user.id && t.status === "live") add += `<button class="btn" data-act="next" data-id="${esc(id)}">${t.format === "league" ? "🏁 Finish league" : "⚡ Generate next round"}</button>`;
+    if (user && t.host_id === user.id && t.status === "live") add += `<button class="btn" data-act="next" data-id="${esc(id)}">${t.format === "league" ? "⚡ Generate Round 2" : "⚡ Generate next round"}</button>`;
     if (bn) bn.insertAdjacentHTML("afterend", `<p class="trow">${add}</p>`);
     if (po && po.length) box.insertAdjacentHTML("beforeend", `<h3>Prizes</h3><div class="card">${po.map(p => `<div class="row"><span>${["🥇", "🥈", "🥉"][p.place - 1] || "#" + p.place} ${esc(p.profiles?.username)}</span><span>${money(p.amount, t.currency)} <span class="tag ${p.status === "paid" ? "s-verified" : ""}">${esc(p.status)}</span></span></div>`).join("")}</div>`);
     return box.innerHTML;

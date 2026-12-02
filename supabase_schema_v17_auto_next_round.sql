@@ -3,3 +3,6 @@
 -- "auto_shuffled_next_round" (advance_round(uuid), trigger trg_zz_advance_round on matches,
 -- generate_next_round(uuid) now delegates knockout to advance_round). Draws block advancement
 -- and notify the host. Re-create these objects from the migration if rebuilding the DB.
+-- League round 2 (migration "league_round_2_return_legs"): generate_next_round on a league creates
+-- Round 2 = return matches (every round-1 match replayed with sides swapped); finish_league(uuid)
+-- ends the league and crowns the top of the table (usable after round 1 or round 2).
