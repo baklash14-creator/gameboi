@@ -1,3 +1,5 @@
 -- GAME BOI v16: "match live now". Already applied to the live database (migration "live_matches"); kept for new installs.
 -- Adds matches.live_url / live_by / live_since, go_live(match, url), stop_live(match), and a trigger that ends the live
 -- status as soon as the score is reported. Only links from YouTube, Facebook, TikTok, Twitch, Instagram or Kick are accepted.
+-- Update (migration "go_live_in_app"): go_live(match, url default null). With no url the broadcast runs inside Game Boi
+-- (live_url = '#/live/<match id>'); the room is room.js (WebRTC, signalling over Supabase Realtime).

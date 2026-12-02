@@ -8,8 +8,9 @@
   var isLive = function (m) { return m && m.live_url && m.live_since && Date.now() - new Date(m.live_since).getTime() < 6 * 3600e3; };
   var setup = function (e) { return /function|schema cache|column/i.test((e && e.message) || ""); };
 
+  var tgt = function (u) { return String(u).charAt(0) === "#" ? "" : ' target="_blank" rel="noopener"'; };
   function liveBtns(m, canLive) {
-    if (isLive(m)) return '<a class="btn sm live-watch" target="_blank" rel="noopener" href="' + E(m.live_url) + '"><i class="live-dot"></i> LIVE · Watch</a>' +
+    if (isLive(m)) return '<a class="btn sm live-watch"' + tgt(m.live_url) + ' href="' + E(m.live_url) + '"><i class="live-dot"></i> LIVE · Watch</a>' +
       (canLive ? '<button class="btn sm alt" data-endlive="' + m.id + '">End live</button>' : "");
     return canLive && m.p2 && m.status === "scheduled" ? '<button class="btn sm alt" data-golive="' + m.id + '">🔴 Go live</button>' : "";
   }
@@ -54,7 +55,7 @@
         .not("live_url", "is", null).gt("live_since", new Date(Date.now() - 6 * 3600e3).toISOString()).order("live_since", { ascending: false }).limit(5)]);
     var h = out[0], rows = out[1].data || []; if (out[1].error || !rows.length) return h;
     var strip = '<div class="live-strip"><h3><i class="live-dot"></i> Live now</h3>' + rows.map(function (m) {
-      return '<div class="live-row"><span><b>' + E(m.a && m.a.username) + ' vs ' + E(m.b && m.b.username) + '</b><small>' + E(m.tournaments && m.tournaments.name) + '</small></span><a class="btn sm live-watch" target="_blank" rel="noopener" href="' + E(m.live_url) + '">Watch</a></div>';
+      return '<div class="live-row"><span><b>' + E(m.a && m.a.username) + ' vs ' + E(m.b && m.b.username) + '</b><small>' + E(m.tournaments && m.tournaments.name) + '</small></span><a class="btn sm live-watch"' + tgt(m.live_url) + ' href="' + E(m.live_url) + '">Watch</a></div>';
     }).join("") + '</div>';
     var i = h.indexOf('<div class="sec"><h2>Featured games');
     return i > -1 ? h.slice(0, i) + strip + h.slice(i) : h + strip;
@@ -64,12 +65,14 @@
   function sheet(id) {
     var s = document.createElement("div"); s.className = "ms-ov";
     s.innerHTML = '<div class="ms-box" role="dialog" aria-label="Go live"><div class="ms-grab"></div><button class="ms-x" aria-label="Close">×</button><h3>🔴 Go live</h3>' +
-      '<ol class="live-steps"><li>Open <b>YouTube</b>, <b>Facebook</b> or <b>TikTok</b> and start a <b>live video</b> that shows your game screen.</li><li>Copy the link of your live video.</li><li>Paste it here. Everyone in the tournament will be told <b>"match live now"</b>.</li></ol>' +
-      '<input id="liveUrl" type="url" inputmode="url" placeholder="https://…" autocomplete="off"><p class="muted sm" id="liveErr"></p><button class="btn wide" id="liveGo">Start broadcast</button></div>';
+      '<p class="muted sm">Show your match to everyone inside Game Boi. No link needed.</p>' +
+      '<a class="btn wide" id="liveApp" href="#/live/' + E(id) + '">📺 Go live in Game Boi</a>' +
+      '<p class="live-or">or use a link from YouTube, Facebook or TikTok</p>' +
+      '<input id="liveUrl" type="url" inputmode="url" placeholder="https://… (live video link)" autocomplete="off"><p class="muted sm" id="liveErr"></p><button class="btn alt wide" id="liveGo">Start with this link</button></div>';
     document.body.appendChild(s);
     var close = function () { s.remove(); };
     s.addEventListener("click", async function (e) {
-      if (e.target === s || e.target.closest(".ms-x")) return close();
+      if (e.target === s || e.target.closest(".ms-x") || e.target.closest("#liveApp")) return close();
       if (e.target.id === "liveGo") {
         var btn = e.target; btn.disabled = true;
         var r = await sb.rpc("go_live", { p_match: id, p_url: s.querySelector("#liveUrl").value });
