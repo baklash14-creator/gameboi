@@ -1,0 +1,5 @@
+-- v17: after every match of a knockout round is verified, the next round is created
+-- automatically with the winners shuffled. Already applied to the live DB via migration
+-- "auto_shuffled_next_round" (advance_round(uuid), trigger trg_zz_advance_round on matches,
+-- generate_next_round(uuid) now delegates knockout to advance_round). Draws block advancement
+-- and notify the host. Re-create these objects from the migration if rebuilding the DB.
