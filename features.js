@@ -31,9 +31,6 @@
     });
     let extra = "";
     if (isHost || isAdmin) {
-      extra += `<h3>Live stream link</h3><form class="card" id="streamF" data-id="${esc(id)}">
-        <input name="url" type="url" placeholder="https://youtube.com/live/..." value="${esc(t.stream_url || "")}">
-        <button class="btn sm wide">Save link</button><p class="muted sm">YouTube, Facebook, Twitch or TikTok live link. Leave empty to remove it.</p></form>`;
       if (flat.length) {
         const { data: ps } = await sb.from("participants").select("user_id,profiles(username)").eq("tournament_id", id).eq("status", "registered");
         const { data: po } = await sb.from("payouts").select("*").eq("tournament_id", id).order("place");
