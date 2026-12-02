@@ -114,3 +114,10 @@ Run `supabase_schema_v13_teams_table.sql` once in Supabase (after v12). It also 
 Run `supabase_schema_v18_predictions_poster.sql`.
 - Hosts upload a poster on the tournament's fixtures page (`#/m/<id>`); it shows on the tournament page and the tournament cards. Stored in the `listing-images` bucket, saved through `set_tournament_poster` (host or admin only).
 - Predictions: on the same page, logged-in players (not in that match) pick the winner before the match is played (draw only in leagues). 3 points when the match is verified. Leaderboard at `#/predictions`.
+
+## v19: group stage + live draw
+Run `supabase_schema_v19_group_stage.sql` (needs v13, v14, v17).
+- Host (knockout tournaments, before fixtures exist, 4+ teams): on `#/m/<id>` pick **teams per group** and **teams going through**, optionally keep the strongest teams apart (pots by rating), then **Start live draw**.
+- The draw is made on the server (`draw_groups`, random, redraw allowed until the first score). `#/draw/<id>` reveals it team by team; anyone who opens that page follows it live (Realtime broadcast).
+- Each group plays a single round robin (3/1/0, goal difference). Group tables on the fixtures page.
+- When all group matches are verified the host taps **Start knockout**: group winners/runners-up are seeded, same-group teams are kept apart in round 1, then the normal automatic rounds continue.
