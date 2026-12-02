@@ -109,3 +109,8 @@ Run `supabase_schema_v13_teams_table.sql` once in Supabase (after v12). It also 
 - A player who pays by mobile money without a team (for example an older page) is never lost: they get a plain team named after their username and can change it with **Edit team** on the Teams tab (while registration is open).
 - **Tournament page tabs**: Overview, Teams, Table, Fixtures. They work with touch, mouse and the arrow keys, and remember the last tab.
 - **League table**: rank (gold, silver, bronze), logo and team name, P W D L, goals for and against, goal difference, points and recent form. Everyone registered is listed from the start. Only confirmed results count; ties are split by goal difference, then goals scored. The same table replaces the old standings on the Fixtures page.
+
+## v18: tournament poster upload + match predictions
+Run `supabase_schema_v18_predictions_poster.sql`.
+- Hosts upload a poster on the tournament's fixtures page (`#/m/<id>`); it shows on the tournament page and the tournament cards. Stored in the `listing-images` bucket, saved through `set_tournament_poster` (host or admin only).
+- Predictions: on the same page, logged-in players (not in that match) pick the winner before the match is played (draw only in leagues). 3 points when the match is verified. Leaderboard at `#/predictions`.
