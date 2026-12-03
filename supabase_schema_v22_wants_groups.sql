@@ -1,0 +1,1 @@
+-- v22: tournaments.wants_groups boolean (migration tournaments_wants_groups) set by the 'group stage + knockout' option on the Host form.
