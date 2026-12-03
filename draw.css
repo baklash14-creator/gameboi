@@ -37,3 +37,4 @@
 @keyframes gdnew{0%{background:#39ff1455;transform:translateX(-10px)}100%{background:#08122a;transform:none}}
 @media(prefers-reduced-motion:reduce){.gd-cur.pop,.gd-g li.new{animation:none}}
 @media(max-width:480px){.gd-tables{grid-template-columns:1fr}.gd-tbl td:nth-child(2){max-width:110px}}
+.gd-pair{display:inline-flex;align-items:center;gap:6px}.gd-cur .gd-pair small{display:none}
