@@ -1,0 +1,6 @@
+-- v18 launch hardening (already applied to the live DB via migrations):
+--  * launch_hardening_revoke_anon: signed-out users can no longer call write/admin RPCs;
+--    trigger/internal functions are not callable via the API.
+--  * launch_views_security_invoker: leaderboard and seller_stats now respect RLS.
+--  * launch_profile_column_lock: signed-in users can only edit username, avatar_url, favourite_games
+--    on their own profile (they could previously edit elo/streak and un-suspend themselves).
