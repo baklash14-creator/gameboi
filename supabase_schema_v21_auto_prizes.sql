@@ -1,0 +1,8 @@
+-- v21 (applied live via migrations auto_prizes_on_finish + auto_prizes_fix_ambiguous):
+-- When a tournament becomes 'finished', trg_zz_award_prizes calls award_prizes(t):
+--  * placings from the final (knockout: winner, runner-up, best losing semi-finalist) or the table (league)
+--  * pool = min(prize_pool, entry fees collected minus refunds); split 60/30/10 (70/30 for two places)
+--  * host-entered prizes (set_payout) are used instead if they exist
+--  * each prize is credited to the winner's wallet (kind 'prize') and marked paid; winner is notified
+--  * on any error the host is notified and prizes stay pending for manual payment
+-- Withdrawal from the wallet to mobile money uses the existing request_withdrawal / send-payout flow.
