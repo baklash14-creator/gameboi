@@ -14,7 +14,7 @@
   const safeUrl = u => /^https:\/\//i.test(u || "") ? u : "";
   const av = (url, name) => safeUrl(url) ? `<img class="gd-av" src="${esc(safeUrl(url))}" alt="" loading="lazy">` : `<span class="gd-av gd-fb" style="--h:${hue(name)}">${esc(String(name || "?").trim().charAt(0).toUpperCase())}</span>`;
   const pending = {};          // tournament id -> true when the host has just drawn (autoplay)
-  const gname = k => /^[A-Z]$/.test(String(k)) ? String(k.charCodeAt(0) - 64) : String(k);
+  const gname = k => String(k);
   const ord = n => { const v = n % 100; return n + (["th","st","nd","rd"][(v - 20) % 10] || ["th","st","nd","rd"][v] || "th"); };
   const pow2 = n => { let s = 1; while (s < n) s *= 2; return s; };
 
