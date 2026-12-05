@@ -1,1 +1,5 @@
 -- v23 (migration group_best_runners_up): tournaments.group_extra = number of best next-placed teams (best losers) that also qualify from the group stage; group_table marks them qualified.
+-- v24 (migrations two_leg_crossover_knockout_a/b/c_guard): matches.tie/leg, tournaments.two_legs,
+-- _tie_results(), advance_round (structured bracket: tie k meets tie k+half, two legs decided on aggregate,
+-- group-stage guard kept), start_knockout (crossover A1 v B2, B1 v A2, ... for 2/4/8 groups with top 2),
+-- _placings handles two-leg semi-finals.
