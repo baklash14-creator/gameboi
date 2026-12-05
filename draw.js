@@ -164,9 +164,9 @@
           sb.from("matches").select("id").eq("tournament_id", id).limit(1)]);
         const n = pc.count || 0; if ((mc.data || []).length || n < 4) return h;
         const maxSz = Math.min(16, n), def = n >= 8 ? 4 : 3;
-        card = `<div class="card gd-card" id="gd-setup" data-tid="${esc(id)}" data-n="${n}"><b>Group stage + knockout</b>
+        card = `<div class="card gd-card" id="gd-setup" data-tid="${esc(id)}" data-n="${n}" data-q="${T.group_qualify || ""}"><b>Group stage + knockout</b>
           <p class="muted sm">Draw the ${n} registered teams into groups. Everyone plays the others in their group, then the best teams go through to the knockout. The draw is shown live.</p>
-          <label>Teams per group <select id="gd-size">${Array.from({ length: maxSz - 2 }, (_, i) => i + 3).map(s => `<option${s === def ? " selected" : ""}>${s}</option>`).join("")}</select></label>
+          <label>Teams per group <select id="gd-size">${Array.from({ length: maxSz - 2 }, (_, i) => i + 3).map(s => `<option${s === (T.group_size && T.group_size <= maxSz ? T.group_size : def) ? " selected" : ""}>${s}</option>`).join("")}</select></label>
           <label>Teams going through from each group <select id="gd-q"></select></label>
           <label class="gd-ck"><input type="checkbox" id="gd-pots" checked> Keep the strongest teams in different groups (pots by rating)</label>
           <div class="gd-sum" id="gd-sum"></div><button type="button" class="btn" data-gd="draw" id="gd-go">Start live draw</button></div>`;
@@ -190,7 +190,7 @@
   function sumUpdate() {
     const c = document.getElementById("gd-setup"); if (!c) return;
     const n = +c.dataset.n, size = +document.getElementById("gd-size").value, qs = document.getElementById("gd-q");
-    const g = Math.ceil(n / size), minsz = Math.floor(n / g), want = +qs.value || 2;
+    const g = Math.ceil(n / size), minsz = Math.floor(n / g), want = +qs.value || +c.dataset.q || 2;
     const opts = []; for (let q = 1; q < minsz; q++) opts.push(q);
     if (qs.dataset.size !== String(size)) { qs.innerHTML = opts.map(q => `<option${q === Math.min(want, opts[opts.length - 1] || 1) || (q === 2 && want > opts.length) ? " selected" : ""}>${q}</option>`).join(""); qs.dataset.size = String(size); }
     const q = +qs.value || 1, p = plan(n, size, q), go = document.getElementById("gd-go"), box = document.getElementById("gd-sum");
