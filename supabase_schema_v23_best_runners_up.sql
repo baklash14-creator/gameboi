@@ -1,0 +1,1 @@
+-- v23 (migration group_best_runners_up): tournaments.group_extra = number of best next-placed teams (best losers) that also qualify from the group stage; group_table marks them qualified.

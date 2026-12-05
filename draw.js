@@ -19,15 +19,17 @@
   const pow2 = n => { let s = 1; while (s < n) s *= 2; return s; };
 
   /* ---------- the numbers shown before drawing (same maths as the server) ---------- */
-  function plan(n, size, q) {
+  function plan(n, size, q, x) {
+    x = x || 0;
     const g = Math.ceil(n / size), base = Math.floor(n / g), extra = n % g, sizes = [];
     for (let i = 0; i < g; i++) sizes.push(base + (i < extra ? 1 : 0));
     const matches = sizes.reduce((a, s) => a + s * (s - 1) / 2, 0), minsz = Math.min(...sizes);
-    const qual = sizes.reduce((a, s) => a + Math.min(q, s), 0), sz = pow2(Math.max(qual, 2));
+    const qual = sizes.reduce((a, s) => a + Math.min(q, s), 0) + x, sz = pow2(Math.max(qual, 2));
     let err = "";
     if (g > 26) err = "Too many groups (maximum 26). Use a bigger group size.";
     else if (q >= minsz) err = "Teams going through must be fewer than the smallest group (" + minsz + ").";
-    else if (g * q < 2) err = "At least 2 teams must go through.";
+    else if (x > g) err = "At most " + g + " best runners-up can go through (one per group).";
+    else if (g * q + x < 2) err = "At least 2 teams must go through.";
     return { g, sizes, matches, qual, sz, byes: sz - qual, err };
   }
   const sizeText = sizes => { const c = {}; sizes.forEach(s => { c[s] = (c[s] || 0) + 1; }); return Object.keys(c).sort((a, b) => b - a).map(k => c[k] + " × " + k).join(" + "); };
@@ -153,7 +155,7 @@
     let h = await oM(id, ...r);
     if (typeof h !== "string") return h;
     try {
-      const t = await sb.from("tournaments").select("id,name,host_id,format,status,group_phase,group_size,group_qualify").eq("id", id).maybeSingle();
+      const t = await sb.from("tournaments").select("id,name,host_id,format,status,group_phase,group_size,group_qualify,group_extra").eq("id", id).maybeSingle();
       if (!t.data || t.error) return h;
       const T = t.data, host = !!user && (T.host_id === user.id || (typeof isAdmin !== "undefined" && isAdmin === true));
       let card = "";
@@ -164,10 +166,11 @@
           sb.from("matches").select("id").eq("tournament_id", id).limit(1)]);
         const n = pc.count || 0; if ((mc.data || []).length || n < 4) return h;
         const maxSz = Math.min(16, n), def = n >= 8 ? 4 : 3;
-        card = `<div class="card gd-card" id="gd-setup" data-tid="${esc(id)}" data-n="${n}" data-q="${T.group_qualify || ""}"><b>Group stage + knockout</b>
+        card = `<div class="card gd-card" id="gd-setup" data-tid="${esc(id)}" data-n="${n}" data-q="${T.group_qualify || ""}" data-x="${T.group_extra || 0}"><b>Group stage + knockout</b>
           <p class="muted sm">Draw the ${n} registered teams into groups. Everyone plays the others in their group, then the best teams go through to the knockout. The draw is shown live.</p>
           <label>Teams per group <select id="gd-size">${Array.from({ length: maxSz - 2 }, (_, i) => i + 3).map(s => `<option${s === (T.group_size && T.group_size <= maxSz ? T.group_size : def) ? " selected" : ""}>${s}</option>`).join("")}</select></label>
           <label>Teams going through from each group <select id="gd-q"></select></label>
+          <label>Best runners-up that also go through (best losers) <select id="gd-x"><option>0</option></select></label>
           <label class="gd-ck"><input type="checkbox" id="gd-pots" checked> Keep the strongest teams in different groups (pots by rating)</label>
           <div class="gd-sum" id="gd-sum"></div><button type="button" class="btn" data-gd="draw" id="gd-go">Start live draw</button></div>`;
         setTimeout(sumUpdate, 30);
@@ -193,20 +196,23 @@
     const g = Math.ceil(n / size), minsz = Math.floor(n / g), want = +qs.value || +c.dataset.q || 2;
     const opts = []; for (let q = 1; q < minsz; q++) opts.push(q);
     if (qs.dataset.size !== String(size)) { qs.innerHTML = opts.map(q => `<option${q === Math.min(want, opts[opts.length - 1] || 1) || (q === 2 && want > opts.length) ? " selected" : ""}>${q}</option>`).join(""); qs.dataset.size = String(size); }
-    const q = +qs.value || 1, p = plan(n, size, q), go = document.getElementById("gd-go"), box = document.getElementById("gd-sum");
+    const xs = document.getElementById("gd-x"), q = +qs.value || 1;
+    if (xs.dataset.k !== size + ":" + q) { const wantX = xs.dataset.k ? +xs.value : +c.dataset.x || 0; xs.innerHTML = Array.from({ length: g + 1 }, (_, i) => `<option${i === Math.min(wantX, g) ? " selected" : ""}>${i}</option>`).join(""); xs.dataset.k = size + ":" + q; }
+    const p = plan(n, size, q, +xs.value || 0), go = document.getElementById("gd-go"), box = document.getElementById("gd-sum");
     if (p.err) { box.innerHTML = `<span class="gd-bad">${esc(p.err)}</span>`; go.disabled = true; return; }
     go.disabled = false;
-    box.innerHTML = `<div><b>${p.g}</b> groups (${esc(sizeText(p.sizes))} teams)</div><div><b>${p.matches}</b> group matches</div><div><b>${p.qual}</b> teams go through, then a knockout (${esc(roundName(p.sz))}${p.byes ? ", " + p.byes + " free pass" + (p.byes > 1 ? "es" : "") : ""})</div>`;
+    box.innerHTML = `<div><b>${p.g}</b> groups (${esc(sizeText(p.sizes))} teams)</div><div><b>${p.matches}</b> group matches</div><div><b>${p.qual}</b> teams go through${+xs.value ? " (incl. " + (+xs.value) + " best runner" + (+xs.value > 1 ? "s" : "") + "-up)" : ""}, then a knockout (${esc(roundName(p.sz))}${p.byes ? ", " + p.byes + " free pass" + (p.byes > 1 ? "es" : "") : ""})</div>`;
   }
-  document.addEventListener("change", e => { if (e.target.id === "gd-size" || e.target.id === "gd-q") sumUpdate(); });
+  document.addEventListener("change", e => { if (e.target.id === "gd-size" || e.target.id === "gd-q" || e.target.id === "gd-x") sumUpdate(); });
   document.addEventListener("click", async e => {
     const b = e.target.closest("[data-gd]"); if (!b) return;
     const a = b.dataset.gd;
     if (a === "draw" || a === "redraw") {
-      let tid, size, q, pots = true;
-      if (a === "draw") { const c = document.getElementById("gd-setup"); if (!c) return; tid = c.dataset.tid; size = +document.getElementById("gd-size").value; q = +document.getElementById("gd-q").value; pots = document.getElementById("gd-pots").checked; }
+      let tid, size, q, pots = true, extra = null;
+      if (a === "draw") { const c = document.getElementById("gd-setup"); if (!c) return; tid = c.dataset.tid; size = +document.getElementById("gd-size").value; q = +document.getElementById("gd-q").value; pots = document.getElementById("gd-pots").checked; extra = +(document.getElementById("gd-x") || {}).value || 0; }
       else { tid = b.dataset.tid; if (!confirm("Redraw the groups? The current groups and their fixtures will be replaced. This is only possible before any score is entered.")) return; const t = await sb.from("tournaments").select("group_size,group_qualify").eq("id", tid).maybeSingle(); size = t.data && t.data.group_size; q = t.data && t.data.group_qualify; }
       b.disabled = true;
+      if (extra !== null) await sb.from("tournaments").update({ group_extra: extra }).eq("id", tid);
       const r = await sb.rpc("draw_groups", { p_t: tid, p_size: size, p_qualify: q, p_pots: pots });
       if (r.error) { b.disabled = false; return toast(needSql(r.error) ? "Group stage is not set up yet (run the v19 SQL)." : r.error.message); }
       pending[tid] = true; location.hash = "#/draw/" + tid;
