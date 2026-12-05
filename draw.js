@@ -14,6 +14,8 @@
   const safeUrl = u => /^https:\/\//i.test(u || "") ? u : "";
   const av = (url, name) => safeUrl(url) ? `<img class="gd-av" src="${esc(safeUrl(url))}" alt="" loading="lazy">` : `<span class="gd-av gd-fb" style="--h:${hue(name)}">${esc(String(name || "?").trim().charAt(0).toUpperCase())}</span>`;
   const pending = {};          // tournament id -> true when the host has just drawn (autoplay)
+  const gname = k => /^[A-Z]$/.test(String(k)) ? String(k.charCodeAt(0) - 64) : String(k);
+  const ord = n => { const v = n % 100; return n + (["th","st","nd","rd"][(v - 20) % 10] || ["th","st","nd","rd"][v] || "th"); };
   const pow2 = n => { let s = 1; while (s < n) s *= 2; return s; };
 
   /* ---------- the numbers shown before drawing (same maths as the server) ---------- */
@@ -36,7 +38,7 @@
     const by = {}; (rows || []).forEach(r => (by[r.grp] = by[r.grp] || []).push(r));
     const keys = Object.keys(by).sort();
     if (!keys.length) return "";
-    return `<div class="gd-tables">${keys.map(k => `<div class="gd-tbl"><h3>Group ${esc(k)}</h3><table><thead><tr><th>#</th><th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr></thead><tbody>${by[k].map(r =>
+    return `<div class="gd-tables">${keys.map(k => `<div class="gd-tbl"><h3>Group ${esc(gname(k))}</h3><table><thead><tr><th>#</th><th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr></thead><tbody>${by[k].map(r =>
       `<tr class="${r.qualified ? "q" : ""}"><td>${esc(r.rk)}</td><td><span class="gd-tm">${av(r.team_logo, r.team_name || r.username)}<b>${esc(r.team_name || r.username)}</b></span></td><td>${esc(r.played)}</td><td>${esc(r.w)}</td><td>${esc(r.d)}</td><td>${esc(r.l)}</td><td>${r.gd > 0 ? "+" : ""}${esc(r.gd)}</td><td><b>${esc(r.pts)}</b></td></tr>`).join("")}</tbody></table></div>`).join("")}</div><p class="muted sm"><span class="gd-key"></span> Green rows go through to the knockout.</p>`;
   }
 
@@ -77,7 +79,7 @@
       <div class="gd-ctl" id="gd-ctl">${host
         ? `<button type="button" class="btn" data-gd="play">&#9654; Play the draw</button><button type="button" class="btn alt" data-gd="skip">Skip to the end</button><label class="gd-sp">Speed <select id="gd-speed"><option value="slow">Slow</option><option value="normal" selected>Normal</option><option value="fast">Fast</option></select></label>`
         : `<span class="muted sm" id="gd-watch">If the host is running the draw, you will see it live here.</span>`}</div>
-      <div class="gd-groups" id="gd-groups">${keys.map(k => `<div class="gd-g" data-g="${esc(k)}"><h3>Group ${esc(k)}</h3><ul>${groups[k].map(() => `<li class="e"><span class="gd-slot">&mdash;</span></li>`).join("")}</ul></div>`).join("")}</div>
+      <div class="gd-groups" id="gd-groups">${keys.map(k => `<div class="gd-g" data-g="${esc(k)}"><h3>Group ${esc(gname(k))}</h3><ul>${groups[k].map(() => `<li class="e"><span class="gd-slot">&mdash;</span></li>`).join("")}</ul></div>`).join("")}</div>
       <div id="gd-tables"></div></section>`;
   };
 
@@ -105,7 +107,7 @@
       st.i = k;
     }
     const lbl = t => { const e = $("gd-lbl"); if (e) e.textContent = t; };
-    function showCur(r) { const c = $("gd-cur"), t = $("gd-to"); if (!c) return; c.innerHTML = r ? `${av(r.logo, r.team)}<b>${esc(r.team)}</b>` : ""; c.classList.remove("pop"); void c.offsetWidth; if (r) c.classList.add("pop"); if (t) t.textContent = r ? "Group " + r.grp : ""; }
+    function showCur(r) { const c = $("gd-cur"), t = $("gd-to"); if (!c) return; c.innerHTML = r ? `${av(r.logo, r.team)}<b>${esc(r.team)}</b>` : ""; c.classList.remove("pop"); void c.offsetWidth; if (r) c.classList.add("pop"); if (t) t.textContent = r ? ord(rows.indexOf(r) + 1) + " team → Group " + gname(r.grp) : ""; }
     const send = (event, payload) => { if (st.ch && st.subscribed) { try { st.ch.send({ type: "broadcast", event, payload: payload || {} }); } catch (e) { } } };
     const finish = () => { st.playing = false; lbl("Draw complete"); showCur(null); const t = $("gd-to"); if (t) t.textContent = ""; paint(N); send("end"); showTables(); setBtn(); };
     const spd = () => { const v = ($("gd-speed") || {}).value || "normal"; const r = reduce(); return { shuffle: r ? 0 : { slow: 1400, normal: 900, fast: 250 }[v], hold: r ? 500 : { slow: 1500, normal: 900, fast: 350 }[v] }; };
