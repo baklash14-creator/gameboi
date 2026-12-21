@@ -53,6 +53,45 @@ export const monime = () => ({
   },
 });
 
+// SL Pay (merchant API). Set the secret SLPAY_API_KEY to a live key (slp_live_...).
+export const slpayOn = () => !!Deno.env.get("SLPAY_API_KEY")?.startsWith("slp_live_");
+const SLPAY_API = Deno.env.get("SLPAY_API_URL") || "https://iorqovtgrpqfsoramdfo.supabase.co/functions/v1/school-api/v1";
+export async function slpay(method: string, path: string, body?: unknown) {
+  try {
+    const res = await fetch(SLPAY_API + path, {
+      method, signal: AbortSignal.timeout(8000),
+      headers: { Authorization: `Bearer ${Deno.env.get("SLPAY_API_KEY")}`, "Content-Type": "application/json" },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) console.error("SL Pay error", res.status, JSON.stringify(data).slice(0, 300));
+    return { success: res.ok, data };
+  } catch (e) {
+    console.error("SL Pay request failed", String(e));
+    return { success: false, data: null };
+  }
+}
+
+async function verifySlpay(row: any): Promise<string> {
+  if (!slpayOn()) return row.status;
+  const r = await slpay("GET", `/invoices/${encodeURIComponent(row.provider_session_id)}`);
+  if (!r.success) return row.status;
+  const sb = admin();
+  if (r.data?.status === "paid") {
+    if (r.data.livemode !== true || r.data.currency !== "SLE" || Number(r.data.amount) !== Math.round(Number(row.amount) * 100)) {
+      await sb.from("payments").update({ note: "Amount mismatch: review manually" }).eq("id", row.id);
+      return row.status;
+    }
+    await sb.rpc("finalize_payment", { p_id: row.id });
+    return "successful";
+  }
+  if (r.data?.status === "cancelled") {
+    await sb.from("payments").update({ status: "failed" }).eq("id", row.id).eq("status", "pending");
+    return "failed";
+  }
+  return "pending";
+}
+
 export async function userId(req: Request) {
   const token = (req.headers.get("Authorization") || "").replace("Bearer ", "");
   const { data } = await admin().auth.getUser(token);
@@ -66,6 +105,7 @@ const DEAD = ["expired", "failed", "cancelled", "canceled"];
 // Never trust the browser or the webhook body: ask Monime directly for the session status.
 export async function verify(row: any): Promise<string> {
   if (!row.provider_session_id) return row.status;
+  if (row.provider === "slpay") return verifySlpay(row);
   const isCode = String(row.provider_session_id).startsWith("pmc-");
   const r = isCode
     ? await monime().paymentCode.retrieve(row.provider_session_id)

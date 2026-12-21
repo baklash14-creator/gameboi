@@ -230,7 +230,7 @@ let cdT;function startCd(){clearInterval(cdT);const e=$("#cd");if(!e)return;cons
 /* ---------- Payment popup: choose Orange Money / Afrimoney, then dial a USSD code ---------- */
 const fnErr=async(e,fb)=>{const st=e?.context?.status;try{const j=await e?.context?.clone?.().json?.();if(j?.error)return j.error+(st>=500?" (code "+st+")":"")}catch(_){}
  return st===404?"The payment service is not set up on the server yet (the payment function is not deployed). (code 404)":st===401?"Please log in again, then retry.":(fb||"Something went wrong. Please try again.")+(st?" (code "+st+")":"")};
-const SVC=[{id:"m17",name:"Orange Money",sub:"Approve with your Orange Money PIN",c:"#ff7900"},{id:"m18",name:"Afrimoney",sub:"Approve with your Afrimoney PIN",c:"#e8112d"},{id:"card",name:"Card or bank",sub:"Opens Monime's secure payment page",c:"#3b82f6"}];
+const SVC=[{id:"slpay",name:"SL Pay",sub:"Approve with your SL Pay PIN",c:"#064a3c"},{id:"m17",name:"Orange Money",sub:"Approve with your Orange Money PIN",c:"#ff7900"},{id:"m18",name:"Afrimoney",sub:"Approve with your Afrimoney PIN",c:"#e8112d"},{id:"card",name:"Card or bank",sub:"Opens Monime's secure payment page",c:"#3b82f6"}];
 function payModal(id,d){
  const o=document.createElement("div");o.className="modal";o.innerHTML='<div class="sheet pay" role="dialog" aria-modal="true" aria-label="Pay your entry fee"></div>';
  document.body.appendChild(o);
@@ -248,10 +248,13 @@ function payModal(id,d){
   <button type="button" class="btn wide" id="pgo" disabled>Choose a payment method</button><div id="pout"></div>`;
   wireClose();
   const go=q("#pgo"),pc=q("#pc");
-  const refresh=()=>{go.disabled=!(pick&&pc.checked)||busy;go.textContent=!pick?"Choose a payment method":!pc.checked?"Tick the box to continue":pick==="card"?"Continue to Monime":"Get my dial code"};
+  const refresh=()=>{go.disabled=!(pick&&pc.checked)||busy;go.textContent=!pick?"Choose a payment method":!pc.checked?"Tick the box to continue":pick==="card"?"Continue to Monime":pick==="slpay"?"Get my SL Pay code":"Get my dial code"};
   o.querySelectorAll(".svc").forEach(b=>b.onclick=()=>{pick=b.dataset.s;o.querySelectorAll(".svc").forEach(x=>{const on=x===b;x.classList.toggle("on",on);x.setAttribute("aria-checked",on)});refresh()});
   pc.onchange=refresh;
   go.onclick=async()=>{busy=true;go.disabled=true;go.textContent="One moment…";q("#pout").innerHTML="";
+   if(pick==="slpay"){const{data,error}=await sb.functions.invoke("create-slpay",{body:{tournament_id:id}});busy=false;
+    if(error||!data?.url){refresh();q("#pout").innerHTML=msg(await fnErr(error,"SL Pay is not available right now. Please try again later."));return}
+    slp(data);return}
    const card=pick==="card";
    const{data,error}=await sb.functions.invoke(card?"create-checkout":"create-ussd",{body:card?{tournament_id:id}:{tournament_id:id,provider:pick}});
    busy=false;
@@ -271,6 +274,17 @@ function payModal(id,d){
   const react=st=>{if(st==="successful"){stop();paid()}else if(st==="failed"){stop();lost()}};
   poll=setInterval(async()=>{if(document.hidden||!poll)return;react(await look())},4000);
   tick=setInterval(async()=>{const t=Math.max(0,Math.round((end-Date.now())/1000));const l=q("#left");if(l)l.textContent=`${Math.floor(t/60)}:${String(t%60).padStart(2,"0")}`;if(!t){stop();const st=await look();if(st==="successful")paid();else lost()}},1000)}
+ function slp(u){stop();
+  sh.innerHTML=head("Step 2 of 2 &middot; SL Pay","Pay in SL Pay")+`<p class="muted">Open SL Pay, check that the amount is <b>${money(d.fee,d.cur)}</b> and approve with your PIN. Your code:</p>
+  <div class="ussd" style="--c:#064a3c"><code>${esc(u.code)}</code></div>
+  <div class="ussdbtns"><a class="btn" href="${esc(u.url)}" target="_blank" rel="noopener">Open SL Pay</a><button type="button" class="btn alt" id="ucopy">Copy code</button></div>
+  <p class="muted sm">SL Pay may show this as a school fee from GAME BOI.</p>
+  <div class="wait" aria-live="polite"><i class="spin"></i><span>Waiting for your payment. This page updates by itself.</span></div>
+  <button type="button" class="btn alt wide" id="pback">Choose another way to pay</button>`;
+  wireClose();q("#pback").onclick=choose;
+  q("#ucopy").onclick=async e=>{try{await navigator.clipboard.writeText(u.code);e.target.textContent="Copied!"}catch(_){e.target.textContent="Press and hold the code to copy"}};
+  poll=setInterval(async()=>{if(document.hidden||!poll)return;const{data}=await sb.functions.invoke("payment-verify");const p=(data?.payments||[]).find(x=>x.id===u.payment_id);
+   if(!poll)return;if(p?.status==="successful"){stop();paid()}else if(p?.status==="failed"){stop();lost()}},5000)}
  function paid(){sh.innerHTML=`<div class="ok"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M14 27l8 8 16-17"/></svg><h2>Payment received!</h2><p class="muted">You are registered for <b>${esc(d.name)}</b>. Good luck!</p><button type="button" class="btn wide" id="pdone">Done</button></div>`;
   if(window.GBfx){try{GBfx.confetti();GBfx.toast("You're in!")}catch(_){}}
   q("#pdone").onclick=()=>{close();route()}}

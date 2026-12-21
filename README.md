@@ -28,6 +28,12 @@ Run `supabase_schema_v3_payments.sql`. Deploy the three functions in `supabase/f
 **USSD popup (Orange Money / Afrimoney):** also deploy `create-ussd` (`supabase functions deploy create-ussd`). The player picks a service, we create a one-time Monime payment code and show its USSD dial string; the page then checks `payment-verify` every few seconds. In Monime, add the event `payment_code.processed` to the webhook (next to `checkout_session.completed`) so payments confirm even if the player closes the page. Provider IDs are `m17` (Orange Money) and `m18` (Afrimoney): confirm both in your Monime dashboard.
 
 
+## Pay entry fees with SL Pay
+1. In SL Pay, with the account that should receive the fees: confirm the email, then **Settings, School payments**, register as `GAME BOI` and create a **live** API key.
+2. In Supabase (Gameboi project), Edge Functions, Secrets: add `SLPAY_API_KEY` with that key. Never put it in the website.
+3. Deploy: `supabase functions deploy create-slpay payment-verify`, and `supabase functions deploy payment-webhook --no-verify-jwt` if you use the Monime webhook.
+4. Test with a small fee, paying from a **different** SL Pay account (you cannot pay yourself).
+
 ## Upgrade pack (v15)
 - **Listing photos**: up to 3 photos per listing (gallery on the listing page, thumbnail on cards). Run `supabase_schema_v5_images.sql` once in Supabase.
 - **Edit listing** (`#/edit/<id>`) and **edit tournament** (`#/edit-t/<id>`, text fields only; dates, fee and player limit stay locked).
